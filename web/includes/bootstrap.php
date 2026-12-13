@@ -11,7 +11,10 @@ if (PHP_VERSION_ID < 80000) {
 }
 
 define('APP_ROOT', dirname(__DIR__));
-define('APP_VERSION', '1.2.0');
+define('APP_VERSION', (static function (): string {
+    $j = @json_decode((string)@file_get_contents(APP_ROOT . '/version.json'), true);
+    return is_array($j) && !empty($j['version']) ? (string)$j['version'] : '1.2.0';
+})());
 
 $GLOBALS['__esp32dth_cfg'] = require APP_ROOT . '/config.php';
 
@@ -37,6 +40,7 @@ if (cfg('debug')) {
 }
 
 require __DIR__ . '/data.php';
+require __DIR__ . '/sso.php';
 
 /* ------------------------------------------------------------------ DB */
 
@@ -235,6 +239,7 @@ function start_session(): void
         session_regenerate_id(true);
     }
     $_SESSION['esp32dth']['last'] = $now;
+    sso_boot();
 }
 
 function sess(string $key, $default = null)
@@ -321,6 +326,11 @@ function current_user(): ?array
 function require_login(bool $api = false): array
 {
     $u = current_user();
+    if ($u && sso_enabled() && !SsoClient::stillValid()) {
+        // odhlásený v SSO (inde) – odhlás aj tu
+        logout_user();
+        $u = null;
+    }
     if ($u) {
         return $u;
     }
@@ -501,6 +511,9 @@ function ensure_schema(): void
             db()->exec("ALTER TABLE `$tbl` ADD COLUMN `api_key_enc` VARCHAR(255) NULL DEFAULT NULL AFTER `api_key_hint`");
         }
         $ut = t('users');
+        if (!db()->query("SHOW COLUMNS FROM `$ut` LIKE 'sso_user_id'")->fetch()) {
+            db()->exec("ALTER TABLE `$ut` ADD COLUMN `sso_user_id` INT UNSIGNED NULL DEFAULT NULL, ADD UNIQUE KEY `uq_{$ut}_sso` (`sso_user_id`)");
+        }
         if (!db()->query("SHOW COLUMNS FROM `$ut` LIKE 'widget_token_enc'")->fetch()) {
             db()->exec("ALTER TABLE `$ut` ADD COLUMN `widget_token_enc` VARCHAR(255) NULL DEFAULT NULL AFTER `widget_token_hint`");
         }

@@ -8,6 +8,16 @@ if (current_user()) {
     redirect('index.php');
 }
 
+// Spoločné prihlásenie: rovno presmeruj na SSO (núdzové lokálne prihlásenie: login.php?local=1)
+$localAllowed = !sso_enabled() || (bool)cfg('sso.allow_local_login', true);
+if (sso_enabled() && !isset($_GET['local']) && $_SERVER['REQUEST_METHOD'] !== 'POST') {
+    SsoClient::login(url(safe_next()));
+}
+if (!$localAllowed) {
+    http_response_code(403);
+    exit('Lokálne prihlásenie je vypnuté – použi spoločné prihlásenie.');
+}
+
 $error = null;
 $username = '';
 
@@ -86,7 +96,9 @@ require __DIR__ . '/includes/header.php';
       <button class="btn btn-primary btn-lg w-100" type="submit">Prihlásiť sa</button>
     </form>
 
-    <?php if (cfg('allow_register')): ?>
+    <?php if (sso_enabled()): ?>
+      <a class="btn btn-ghost w-100 mt-3" href="<?= e(url('login.php')) ?>"><i class="bi bi-shield-lock me-1"></i> Spoločné prihlásenie</a>
+    <?php elseif (cfg('allow_register')): ?>
       <p class="text-center text-secondary mt-4 mb-0">Nemáš účet? <a href="<?= e(url('register.php')) ?>" class="fw-semibold">Zaregistruj sa</a></p>
     <?php endif; ?>
   </div>
