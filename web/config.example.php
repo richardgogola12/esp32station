@@ -56,23 +56,5 @@ return [
     // Koľko dní uchovávať merania (0 = navždy)
     'retention_days' => 365,
 
-    // Spoločné prihlásenie (SSO). Prázdne client_id = appka sa prihlasuje po starom.
-    // Údaje nájdeš v SSO: Administrácia → Aplikácie.
-    'sso' => [
-        'auth_url'          => 'https://example.sk/auth',
-        'client_id'         => '',
-        'client_secret'     => '',
-        'allow_local_login' => true,   // núdzové prihlásenie heslom cez login.php?local=1
-    ],
-
-    // Aktualizácie webu z GitHub Releases (Nastavenia → Aktualizácie, iba admin)
-    'update' => [
-        'repo'         => 'richardgogola12/esp32station',
-        'github_token' => '',          // iba ak je repo súkromné (Contents: read-only)
-    ],
-
-    // Admin pri lokálnom prihlásení (ID používateľa); pri SSO rozhoduje rola „admin appky“
-    'admin_user_id' => 1,
-
     'debug' => false,
 ];

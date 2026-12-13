@@ -10,7 +10,7 @@ if (current_user()) {
 
 $errors = [];
 $data = ['username' => '', 'email' => ''];
-$allowed = (bool)cfg('allow_register') && !sso_enabled();
+$allowed = (bool)cfg('allow_register');
 
 if ($allowed && $_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_verify();

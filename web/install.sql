@@ -14,12 +14,10 @@ CREATE TABLE IF NOT EXISTS `esp32dth_users` (
   `widget_refresh_min` SMALLINT UNSIGNED NOT NULL DEFAULT 15,
   `created_at`         DATETIME     NOT NULL,
   `last_login_at`      DATETIME     NULL DEFAULT NULL,
-  `sso_user_id`        INT UNSIGNED NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_esp32dth_users_username` (`username`),
   UNIQUE KEY `uq_esp32dth_users_email` (`email`),
-  UNIQUE KEY `uq_esp32dth_users_widget` (`widget_token_hash`),
-  UNIQUE KEY `uq_esp32dth_users_sso` (`sso_user_id`)
+  UNIQUE KEY `uq_esp32dth_users_widget` (`widget_token_hash`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `esp32dth_devices` (

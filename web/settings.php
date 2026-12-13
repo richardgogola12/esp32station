@@ -8,18 +8,7 @@ $uid = (int)$u['id'];
 $ut = t('users');
 ensure_schema();
 
-$isAdmin = app_is_admin($u);
-$updaterHtml = null;
-if ($isAdmin && cfg('update.repo', 'richardgogola12/esp32station')) {
-    // panel aktualizácií si POST (updater_action) spracuje sám a overí vlastný token
-    try {
-        $updaterHtml = app_updater()->adminPanel(csrf_token());
-    } catch (Throwable $ex) {
-        $updaterHtml = '<div class="alert alert-danger">Updater: ' . e($ex->getMessage()) . '</div>';
-    }
-}
-
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['updater_action'])) {
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_verify();
     $action = (string)($_POST['action'] ?? '');
 
@@ -119,15 +108,6 @@ require __DIR__ . '/includes/header.php';
 </a>
 
 <div class="row g-4">
-  <?php if (sso_enabled()): ?>
-  <div class="col-12 col-xl-6">
-    <section class="glass panel h-100" id="passkeys">
-      <div class="panel-head"><h2 class="panel-title"><i class="bi bi-shield-lock"></i> Prihlásenie</h2></div>
-      <p class="small text-secondary">Prihlasuješ sa cez spoločné prihlásenie pre všetky aplikácie. Odtlačky, heslo a prihlásené zariadenia spravuješ v ňom.</p>
-      <a class="btn btn-primary" href="<?= e(rtrim((string)cfg('sso.auth_url'), '/') . '/profile.php') ?>"><i class="bi bi-box-arrow-up-right me-1"></i> Otvoriť môj profil</a>
-    </section>
-  </div>
-  <?php else: ?>
   <div class="col-12 col-xl-6">
     <section class="glass panel h-100" id="passkeys">
       <div class="panel-head">
@@ -162,7 +142,6 @@ require __DIR__ . '/includes/header.php';
       </ul>
     </section>
   </div>
-  <?php endif; ?>
 
   <div class="col-12 col-xl-6">
     <section class="glass panel h-100" id="widgets">
@@ -245,7 +224,6 @@ require __DIR__ . '/includes/header.php';
     </section>
   </div>
 
-  <?php if (!sso_enabled()): ?>
   <div class="col-12 col-xl-6">
     <section class="glass panel h-100">
       <div class="panel-head"><h2 class="panel-title"><i class="bi bi-shield-lock"></i> Zmena hesla</h2></div>
@@ -260,16 +238,6 @@ require __DIR__ . '/includes/header.php';
       </form>
     </section>
   </div>
-  <?php endif; ?>
-
-  <?php if ($updaterHtml !== null): ?>
-  <div class="col-12" id="updates">
-    <section class="glass panel">
-      <div class="panel-head"><h2 class="panel-title"><i class="bi bi-cloud-arrow-down"></i> Aktualizácie webu · verzia <?= e(APP_VERSION) ?></h2></div>
-      <?= $updaterHtml ?>
-    </section>
-  </div>
-  <?php endif; ?>
 </div>
 <?php
 $pageScripts = ['webauthn.js', 'settings.js'];
