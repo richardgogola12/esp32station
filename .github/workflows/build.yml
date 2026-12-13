@@ -37,8 +37,8 @@ jobs:
           set -o pipefail
           VC=$((100 + ${{ github.run_number }}))
           echo "VERSION_CODE=$VC" >> $GITHUB_ENV
-          echo "VERSION_NAME=1.1.${{ github.run_number }}" >> $GITHUB_ENV
-          gradle --no-daemon --stacktrace -PversionCode=$VC -PversionName=1.1.${{ github.run_number }} assembleRelease 2>&1 | tee ../gradle.log
+          echo "VERSION_NAME=1.3.${{ github.run_number }}" >> $GITHUB_ENV
+          gradle --no-daemon --stacktrace -PversionCode=$VC -PversionName=1.3.${{ github.run_number }} assembleRelease 2>&1 | tee ../gradle.log
 
       - name: Report build errors
         if: failure()
