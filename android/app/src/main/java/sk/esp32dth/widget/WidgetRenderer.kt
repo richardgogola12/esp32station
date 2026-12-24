@@ -120,8 +120,8 @@ object WidgetRenderer {
         }
 
         if (kind == 3) {
-            overview(rv, snap, wDp, scale)
-            updated(rv, flags, snap, null, ctx)
+            overview(ctx, rv, snap, wDp, scale)
+            updated(rv, flags, snap, null, ctx, kind, wDp)
             mgr.updateAppWidget(id, rv)
             return
         }
@@ -134,7 +134,7 @@ object WidgetRenderer {
         }
 
         rv.setViewVisibility(R.id.rowPlace, if (flags and Opt.PLACE != 0) View.VISIBLE else View.GONE)
-        rv.setTextViewText(R.id.tPlace, place(d))
+        setFlip(ctx, rv, R.id.tPlace, place(d), wDp - 28f - 20f, 11f, 0xDDFFFFFF.toInt())
         rv.setTextViewText(R.id.tTemp, Fmt.temp(d.temp, false))
         rv.setTextViewText(R.id.tHum, Fmt.hum(d.hum).replace(" %", "%").let { if (kind == 2) it.removeSuffix("%") else it })
 
@@ -151,7 +151,7 @@ object WidgetRenderer {
                 rv.setViewVisibility(R.id.tTip, if (ins) View.VISIBLE else View.GONE)
                 if (ins) {
                     val vs = if (hasAlert) "" else d.vsYesterdayT?.let { " · oproti včera ${Fmt.delta(it, "°")}" } ?: ""
-                    rv.setTextViewText(R.id.tTip, line + vs)
+                    setFlip(ctx, rv, R.id.tTip, line + vs, wDp - 28f - 20f, 11f, 0xF2FFFFFF.toInt())
                     rv.setInt(R.id.tTip, "setBackgroundResource", if (hasAlert) R.drawable.bg_tile_alert else R.drawable.bg_tile)
                 }
                 val fixed = 150 + (if (ins) 28 else 0) + (if (flags and Opt.PLACE != 0) 18 else 0) + (if (flags and (Opt.TIME or Opt.DATE) != 0) 34 else 0) - 50
@@ -180,7 +180,7 @@ object WidgetRenderer {
                 rv.setTextViewText(R.id.tVsY, Fmt.delta(d.vsYesterdayT, "°C"))
                 rv.setTextViewText(R.id.tFeels, Fmt.temp(d.feelsLike) + "C")
                 rv.setTextViewText(R.id.tAbs, d.absHumidity?.let { String.format(sk, "%.1f g/m³", it) } ?: "–")
-                if (line != null) rv.setTextViewText(R.id.tTip, line)
+                if (line != null) setFlip(ctx, rv, R.id.tTip, line, wDp - 28f - 20f, 11f, 0xF2FFFFFF.toInt())
                 rv.setTextColor(R.id.tComfort, when (d.comfortState) { "bad" -> 0xFFFCA5A5.toInt(); "warn" -> 0xFFFCD34D.toInt(); else -> 0xFFFFFFFF.toInt() })
                 val fixed = 205 + (if (extra) 52 else 0) + (if (ins) 80 else 0) + (if (flags and Opt.PLACE != 0) 18 else 0) +
                     (if (flags and (Opt.TIME or Opt.DATE) != 0) 40 else 0) - 40
@@ -189,8 +189,52 @@ object WidgetRenderer {
                 rv.setImageViewBitmap(R.id.imgChart, Bitmaps.chart(d.sparkT, d.sparkH, bw, bh, scale))
             }
         }
-        updated(rv, flags, snap, d, ctx)
+        updated(rv, flags, snap, d, ctx, kind, wDp)
         mgr.updateAppWidget(id, rv)
+    }
+
+    /**
+     * Text do ViewFlippera: ak sa nezmestí na jeden riadok, rozdelí sa na časti, ktoré sa
+     * automaticky striedajú (posun hore každé ~3 s). Funguje v každom launcheri, aj keď appka nebeží.
+     */
+    private fun setFlip(ctx: Context, rv: RemoteViews, viewId: Int, text: String, availDp: Float, sp: Float, color: Int) {
+        rv.removeAllViews(viewId)
+        val paint = android.graphics.Paint().apply { textSize = sp * ctx.resources.displayMetrics.scaledDensity }
+        val maxPx = (availDp * ctx.resources.displayMetrics.density * 0.94f).coerceAtLeast(40f)
+        val chunks = splitToWidth(text, paint, maxPx).take(8)
+        for (c in chunks.ifEmpty { listOf("") }) {
+            val item = RemoteViews(ctx.packageName, R.layout.flip_item)
+            item.setTextViewText(R.id.flipText, c)
+            item.setTextViewTextSize(R.id.flipText, android.util.TypedValue.COMPLEX_UNIT_SP, sp)
+            item.setTextColor(R.id.flipText, color)
+            rv.addView(viewId, item)
+        }
+    }
+
+    private fun splitToWidth(text: String, paint: android.graphics.Paint, maxPx: Float): List<String> {
+        if (paint.measureText(text) <= maxPx) return listOf(text)
+        val out = mutableListOf<String>()
+        var line = StringBuilder()
+        for (word in text.split(' ')) {
+            val candidate = if (line.isEmpty()) word else "$line $word"
+            if (paint.measureText(candidate) <= maxPx) {
+                line = StringBuilder(candidate)
+                continue
+            }
+            if (line.isNotEmpty()) out += line.toString()
+            // príliš dlhé slovo – rozdeľ po znakoch
+            var w = word
+            while (paint.measureText(w) > maxPx && w.length > 1) {
+                var n = w.length
+                while (n > 1 && paint.measureText(w, 0, n) > maxPx) n--
+                out += w.substring(0, n)
+                w = w.substring(n)
+            }
+            line = StringBuilder(w)
+        }
+        if (line.isNotEmpty()) out += line.toString()
+        // pokračovanie označ „…“, aby bolo jasné, že text ide ďalej
+        return out.mapIndexed { i, l -> if (i < out.size - 1 && paint.measureText("$l …") <= maxPx) "$l …" else l }
     }
 
     private fun clock(rv: RemoteViews, flags: Int) {
@@ -200,21 +244,22 @@ object WidgetRenderer {
         rv.setViewVisibility(R.id.grpDate, if (dt) View.VISIBLE else View.INVISIBLE)
     }
 
-    private fun updated(rv: RemoteViews, flags: Int, snap: Snapshot, d: Dev?, ctx: Context) {
+    private fun updated(rv: RemoteViews, flags: Int, snap: Snapshot, d: Dev?, ctx: Context, kind: Int, wDp: Int) {
         val on = flags and Opt.UPDATED != 0
-        if (!on) {
-            rv.setTextViewText(R.id.tUpdatedAt, "")
-            return
-        }
-        val measured = d?.ageSec?.let { snap.fetchedAt - it * 1000 }
-        val err = if (Prefs.fails(ctx) > 0) " · bez spojenia" else ""
-        rv.setTextViewText(
-            R.id.tUpdatedAt,
+        val text = if (!on) "" else {
+            val measured = d?.ageSec?.let { snap.fetchedAt - it * 1000 }
+            val err = if (Prefs.fails(ctx) > 0) " · bez spojenia" else ""
             "Aktualizované ${time(snap.fetchedAt)}" + (measured?.let { " · meranie ${time(it)}" } ?: "") + err
-        )
+        }
+        if (kind == 1) {
+            // Kompakt: riadok zdieľa miesto s názvom zariadenia – obyčajný text
+            rv.setTextViewText(R.id.tUpdatedAt, text)
+        } else {
+            setFlip(ctx, rv, R.id.tUpdatedAt, text, wDp - 28f - 15f, 10f, 0x99FFFFFF.toInt())
+        }
     }
 
-    private fun overview(rv: RemoteViews, snap: Snapshot, wDp: Int, scale: Float) {
+    private fun overview(ctx: Context, rv: RemoteViews, snap: Snapshot, wDp: Int, scale: Float) {
         val rows = listOf(
             arrayOf(R.id.row1, R.id.r1Dot, R.id.r1Name, R.id.r1Place, R.id.r1Spark, R.id.r1Temp, R.id.r1Hum),
             arrayOf(R.id.row2, R.id.r2Dot, R.id.r2Name, R.id.r2Place, R.id.r2Spark, R.id.r2Temp, R.id.r2Hum),
@@ -239,7 +284,7 @@ object WidgetRenderer {
                 rv.setImageViewResource(ids[1], if (d.online) R.drawable.dot_online else R.drawable.dot_offline)
                 val alert = snap.alertFor(d)
                 rv.setTextViewText(ids[2], title(d) + if (alert != null) " ⚠️" else "")
-                rv.setTextViewText(ids[3], place(d))
+                setFlip(ctx, rv, ids[3], place(d), (wDp - 28f - 20f - 16f - 56f - 14f) * 1.2f / 2.2f - 13f, 10f, 0xAAFFFFFF.toInt())
                 rv.setImageViewBitmap(ids[4], Bitmaps.spark(d.sparkT, Bitmaps.TEMP, sw, sh))
                 val arrow = when {
                     d.trendT == null || kotlin.math.abs(d.trendT) < 0.1 -> ""
@@ -258,7 +303,7 @@ object WidgetRenderer {
             rv.setTextViewText(R.id.tEmpty, msg)
         } else {
             rv.setTextViewText(R.id.tName, msg)
-            rv.setTextViewText(R.id.tPlace, "")
+            rv.removeAllViews(R.id.tPlace)
         }
     }
 

@@ -24,9 +24,7 @@
   </TextView>
       <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:layout_marginTop="2dp">
         <ImageView android:layout_width="10dp" android:layout_height="10dp" android:src="@drawable/ic_place" android:tint="#FFA5B4FC" android:importantForAccessibility="no" android:layout_marginEnd="3dp" />
-        <TextView android:id="@+id/r1Place" android:layout_width="0dp" android:layout_height="wrap_content" android:textColor="#AAFFFFFF" android:textSize="10sp" android:includeFontPadding="false" android:layout_weight="1" android:singleLine="true" android:ellipsize="marquee" android:marqueeRepeatLimit="marquee_forever" android:scrollHorizontally="true" android:focusable="true" android:focusableInTouchMode="true">
-    <requestFocus android:focusable="true" android:focusableInTouchMode="true" android:duplicateParentState="true" />
-  </TextView>
+        <ViewFlipper android:id="@+id/r1Place" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:flipInterval="3200" android:autoStart="true" android:inAnimation="@anim/flip_in" android:outAnimation="@anim/flip_out" android:measureAllChildren="true" />
       </LinearLayout>
     </LinearLayout>
     <ImageView android:id="@+id/r1Spark" android:layout_width="0dp" android:layout_weight="1" android:layout_height="26dp" android:layout_marginStart="6dp" android:layout_marginEnd="8dp" android:scaleType="fitXY" />
@@ -46,9 +44,7 @@
   </TextView>
       <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:layout_marginTop="2dp">
         <ImageView android:layout_width="10dp" android:layout_height="10dp" android:src="@drawable/ic_place" android:tint="#FFA5B4FC" android:importantForAccessibility="no" android:layout_marginEnd="3dp" />
-        <TextView android:id="@+id/r2Place" android:layout_width="0dp" android:layout_height="wrap_content" android:textColor="#AAFFFFFF" android:textSize="10sp" android:includeFontPadding="false" android:layout_weight="1" android:singleLine="true" android:ellipsize="marquee" android:marqueeRepeatLimit="marquee_forever" android:scrollHorizontally="true" android:focusable="true" android:focusableInTouchMode="true">
-    <requestFocus android:focusable="true" android:focusableInTouchMode="true" android:duplicateParentState="true" />
-  </TextView>
+        <ViewFlipper android:id="@+id/r2Place" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:flipInterval="3200" android:autoStart="true" android:inAnimation="@anim/flip_in" android:outAnimation="@anim/flip_out" android:measureAllChildren="true" />
       </LinearLayout>
     </LinearLayout>
     <ImageView android:id="@+id/r2Spark" android:layout_width="0dp" android:layout_weight="1" android:layout_height="26dp" android:layout_marginStart="6dp" android:layout_marginEnd="8dp" android:scaleType="fitXY" />
@@ -68,9 +64,7 @@
   </TextView>
       <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:layout_marginTop="2dp">
         <ImageView android:layout_width="10dp" android:layout_height="10dp" android:src="@drawable/ic_place" android:tint="#FFA5B4FC" android:importantForAccessibility="no" android:layout_marginEnd="3dp" />
-        <TextView android:id="@+id/r3Place" android:layout_width="0dp" android:layout_height="wrap_content" android:textColor="#AAFFFFFF" android:textSize="10sp" android:includeFontPadding="false" android:layout_weight="1" android:singleLine="true" android:ellipsize="marquee" android:marqueeRepeatLimit="marquee_forever" android:scrollHorizontally="true" android:focusable="true" android:focusableInTouchMode="true">
-    <requestFocus android:focusable="true" android:focusableInTouchMode="true" android:duplicateParentState="true" />
-  </TextView>
+        <ViewFlipper android:id="@+id/r3Place" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:flipInterval="3200" android:autoStart="true" android:inAnimation="@anim/flip_in" android:outAnimation="@anim/flip_out" android:measureAllChildren="true" />
       </LinearLayout>
     </LinearLayout>
     <ImageView android:id="@+id/r3Spark" android:layout_width="0dp" android:layout_weight="1" android:layout_height="26dp" android:layout_marginStart="6dp" android:layout_marginEnd="8dp" android:scaleType="fitXY" />
@@ -90,9 +84,7 @@
   </TextView>
       <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:layout_marginTop="2dp">
         <ImageView android:layout_width="10dp" android:layout_height="10dp" android:src="@drawable/ic_place" android:tint="#FFA5B4FC" android:importantForAccessibility="no" android:layout_marginEnd="3dp" />
-        <TextView android:id="@+id/r4Place" android:layout_width="0dp" android:layout_height="wrap_content" android:textColor="#AAFFFFFF" android:textSize="10sp" android:includeFontPadding="false" android:layout_weight="1" android:singleLine="true" android:ellipsize="marquee" android:marqueeRepeatLimit="marquee_forever" android:scrollHorizontally="true" android:focusable="true" android:focusableInTouchMode="true">
-    <requestFocus android:focusable="true" android:focusableInTouchMode="true" android:duplicateParentState="true" />
-  </TextView>
+        <ViewFlipper android:id="@+id/r4Place" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:flipInterval="3200" android:autoStart="true" android:inAnimation="@anim/flip_in" android:outAnimation="@anim/flip_out" android:measureAllChildren="true" />
       </LinearLayout>
     </LinearLayout>
     <ImageView android:id="@+id/r4Spark" android:layout_width="0dp" android:layout_weight="1" android:layout_height="26dp" android:layout_marginStart="6dp" android:layout_marginEnd="8dp" android:scaleType="fitXY" />
@@ -106,8 +98,6 @@
   </LinearLayout>
   <LinearLayout android:id="@+id/rowUpdated" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:layout_marginTop="6dp">
     <ImageView android:layout_width="11dp" android:layout_height="11dp" android:src="@drawable/ic_sync" android:tint="#88FFFFFF" android:importantForAccessibility="no" android:layout_marginEnd="4dp" />
-    <TextView android:id="@+id/tUpdatedAt" android:layout_width="0dp" android:layout_height="wrap_content" android:textColor="#99FFFFFF" android:textSize="10sp" android:includeFontPadding="false" android:layout_weight="1" android:singleLine="true" android:ellipsize="marquee" android:marqueeRepeatLimit="marquee_forever" android:scrollHorizontally="true" android:focusable="true" android:focusableInTouchMode="true">
-    <requestFocus android:focusable="true" android:focusableInTouchMode="true" android:duplicateParentState="true" />
-  </TextView>
+    <ViewFlipper android:id="@+id/tUpdatedAt" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:flipInterval="3200" android:autoStart="true" android:inAnimation="@anim/flip_in" android:outAnimation="@anim/flip_out" android:measureAllChildren="true" />
   </LinearLayout>
 </LinearLayout>
