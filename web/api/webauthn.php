@@ -96,6 +96,11 @@ try {
             }
             db()->prepare("UPDATE $tbl SET sign_count = ?, last_used_at = ? WHERE id = ?")
                 ->execute([$count, now(), $cred['id']]);
+            $bl = db()->prepare('SELECT is_blocked FROM ' . t('users') . ' WHERE id = ?');
+            $bl->execute([(int)$cred['user_id']]);
+            if ((int)$bl->fetchColumn() === 1) {
+                throw new RuntimeException('Účet je zablokovaný. Kontaktuj administrátora.');
+            }
             login_clear($ip);
             login_user((int)$cred['user_id']);
             json_out(['ok' => true, 'redirect' => url(safe_next())]);

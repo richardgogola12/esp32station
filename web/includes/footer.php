@@ -11,9 +11,10 @@ $useCharts   = $useCharts ?? false;
 
 <?php if (current_user()): ?>
 <nav class="bottom-nav d-lg-none">
-  <?php foreach ($nav as $key => [$href, $icon, $label]): if ($key === 'shares') continue; ?>
+  <?php foreach ($bottomNav as $key => [$href, $icon, $label]): ?>
     <a class="<?= $activeNav === $key ? 'active' : '' ?>" href="<?= e(url($href)) ?>">
       <i class="bi <?= $icon ?>"></i><span><?= e($label) ?></span>
+      <?php if ($key === 'alerts' && $alertCount): ?><span class="nav-badge"><?= $alertCount ?></span><?php endif; ?>
     </a>
   <?php endforeach; ?>
 </nav>

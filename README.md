@@ -47,6 +47,25 @@ WebAuthn / passkeys bez externých knižníc. Aplikácia sama zistí, či zariad
 automaticky pomenuje zariadenie (model, systém, prehliadač) a doménu (RP ID). Na prihlasovacej stránke ponúkne uložený
 odtlačok aj priamo v poli „meno“. Zapína sa v **Nastavenia → Prihlásenie odtlačkom prsta**.
 
+### Umiestnenia zariadení (20 profilov)
+Pri každom zariadení vyberieš, **kde je senzor**: obývačka, spálňa, detská izba, kuchyňa, kúpeľňa, pracovňa, pivnica, povala,
+garáž, špajza, technická miestnosť, chladnička, skleník, zimná záhrada, terasa (krytá / na slnku), vonku (tieň / slnko),
+strecha a záhrada s meteo štítom. Podľa toho sa celý systém správa inak:
+- **Norma** – každé miesto má vlastný rozsah teploty a vlhkosti (napr. spálňa 17–21 °C, pivnica 5–15 °C / 50–75 %); dá sa prepísať vlastnými limitmi.
+- **Hodnotenie a tipy** – vnútri komfort, pleseň, kondenzácia; vonku počasie (mráz, námraza, horúčava); skleník mráz a prehriatie; pri senzore na slnku upozornenie na skreslené hodnoty.
+- **Poradca vetrania** – porovná absolútnu vlhkosť vnútri a vonku a povie, či sa oplatí vetrať.
+- **Prehľad** – zariadenia sú rozdelené na Vonku / Polootvorené / Vnútri, súhrn ukazuje vonkajšiu teplotu (z najpresnejšieho vonkajšieho senzora) a priemer obytných miestností.
+- **Hlásenia** – vznikajú až keď stav trvá dlhšie (kúpeľňa 60 min, technická miestnosť 10 min…), zobrazia sa na webe, vo widgetoch a ako notifikácia v telefóne.
+- **Odporúčaný interval** merania a rady k umiestneniu senzora priamo vo formulári.
+
+### Administrácia
+Prvý zaregistrovaný používateľ je administrátor (ďalších vie určiť v Administrácii). Admin môže:
+- spravovať používateľov (admin, zablokovať, nové heslo, zmazať), vypnúť registráciu,
+- vidieť stav servera a štatistiky, mazať staré merania,
+- **aktualizovať web z GitHubu** (richardgogola12/esp32station → Releases): pred aktualizáciou sa zálohujú súbory aj nastavenia v DB,
+  `config.php` a `storage/` sa neprepisujú, pri chybe sa všetko vráti; staršiu verziu sa dá vrátiť ručne.
+  Potrebné PHP rozšírenia: `curl` a `zip`. Pre súkromné repo nastav `update.github_token` v `config.php`.
+
 ### Porovnanie a zdieľanie
 - **Porovnanie** – deň/týždeň/mesiac (alebo vlastné obdobia) oproti predchádzajúcemu: prekrytý graf, priemer/min/max a rozdiely.
 - **Zdieľanie** – verejný odkaz len na čítanie (bez prihlásenia) pre vybrané zariadenia, s limitom histórie, platnosťou,

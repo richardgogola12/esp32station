@@ -27,13 +27,16 @@
       cnt += d.today ? d.today.count : 0;
       const card = document.querySelector(`[data-device="${d.id}"]`);
       if (!card) return;
-      const f = (k) => card.querySelector(`[data-f="${k}"]`);
+      const q = (k) => card.querySelector(`[data-f="${k}"]`);
+      const dummy = document.createElement('span');
+      const f = (k) => q(k) || dummy;
       const setText = (k, v) => { const el = f(k); if (el && el.textContent !== v) { el.textContent = v; el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 700); } };
       setText('t', App.num(d.temperature, 1));
       setText('h', App.num(d.humidity, 0));
       f('seen').textContent = d.last_seen_h;
       f('dew').textContent = App.num(d.dew_point, 1);
       f('comfort').textContent = d.comfort || '–';
+      f('comfort').className = 'chip state-' + (d.comfort_state || 'ok');
       f('vsy').textContent = d.vs_yesterday_t === null ? '–' : (d.vs_yesterday_t > 0 ? '+' : '') + App.num(d.vs_yesterday_t) + ' °C';
       f('feels').textContent = App.num(d.feels_like, 1);
       f('abs').textContent = App.num(d.abs_humidity, 1);
@@ -44,7 +47,7 @@
       const st = f('status');
       st.className = 'status-badge ' + (d.online ? 'online' : 'offline');
       st.textContent = d.online ? 'Online' : 'Offline';
-      if (d.spark) Charts.spark(f('spark'), d.spark.t, colors[d.id] || TEMP);
+      if (d.spark && q('spark')) Charts.spark(q('spark'), d.spark.t, colors[d.id] || TEMP);
     });
     const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
     set('avgT', tN ? App.num(tSum / tN, 1) : '–');

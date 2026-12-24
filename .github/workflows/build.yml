@@ -62,6 +62,13 @@ jobs:
           PY
           cat out/version.json
 
+      - name: Zbaliť web (pre aktualizáciu z administrácie)
+        run: |
+          cd web
+          echo "{\"version\":\"$VERSION_NAME\",\"commit\":\"${GITHUB_SHA::7}\"}" > version.json
+          zip -qr "../out/esp32dth-web-v$VERSION_NAME.zip" . -x 'config.php' 'storage/sessions/sess_*' 'storage/backups/*' 'storage/secret.key' 'storage/schema.ver' 'storage/register.off' 'install.php'
+          cd .. && unzip -l "out/esp32dth-web-v$VERSION_NAME.zip" | tail -1
+
       - uses: actions/upload-artifact@v4
         with:
           name: esp32dth-widgety-apk
@@ -81,6 +88,7 @@ jobs:
           files: |
             out/esp32dth-widgety.apk
             out/version.json
+            out/esp32dth-web-v${{ env.VERSION_NAME }}.zip
 
   esp32:
     name: ESP32 firmvér

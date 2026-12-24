@@ -19,6 +19,7 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ProgressBar
+import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 import java.text.DateFormat
@@ -61,6 +62,12 @@ class SettingsActivity : Activity() {
             bAuto.setOnClickListener { openAutostart() }
         }
 
+        val sw = findViewById<Switch>(R.id.swAlerts)
+        sw.isChecked = Prefs.alertNotifications(this)
+        sw.setOnCheckedChangeListener { _, on ->
+            Prefs.setAlertNotifications(this, on)
+            if (on) Updater.ensureScheduled(this)
+        }
         tVersion = findViewById(R.id.tVersion)
         pUpdate = findViewById(R.id.pUpdate)
         bUpdate = findViewById(R.id.bUpdate)
@@ -239,11 +246,22 @@ class SettingsActivity : Activity() {
     private fun refreshUi() {
         refreshWidgetList()
         val snap = WidgetRenderer.snapshot(this)
+        val tAlerts = findViewById<TextView>(R.id.tAlerts)
+        if (snap != null && snap.alerts.isNotEmpty()) {
+            tAlerts.visibility = View.VISIBLE
+            tAlerts.text = "Hlásenia:\n" + snap.alerts.joinToString("\n") { a -> "${if (a.level == "danger") "⛔" else "⚠️"} ${a.emoji} ${a.device}: ${a.title} – ${a.message}" }
+        } else {
+            tAlerts.visibility = View.GONE
+        }
+        snap?.ventilation?.let { v ->
+            tAlerts.visibility = View.VISIBLE
+            tAlerts.text = (if (snap.alerts.isNotEmpty()) tAlerts.text.toString() + "\n\n" else "") + "🌬️ " + v
+        }
         tDevices.text = if (snap == null || snap.devices.isEmpty()) {
             if (Prefs.isConfigured(this)) "Zatiaľ žiadne dáta" else "Najprv nastav pripojenie"
         } else {
             snap.devices.joinToString("\n") { d ->
-                (if (d.online) "🟢 " else "🔴 ") + "${d.name}:  ${Fmt.temp(d.temp)}  ·  ${Fmt.hum(d.hum)}"
+                (if (d.online) "🟢 " else "🔴 ") + "${d.placeEmoji} ${d.name}:  ${Fmt.temp(d.temp)}  ·  ${Fmt.hum(d.hum)}  ·  ${d.comfort ?: "–"}"
             }
         }
         val df = DateFormat.getTimeInstance(DateFormat.SHORT)

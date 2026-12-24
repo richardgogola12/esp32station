@@ -24,14 +24,27 @@ class Dev(
     val feelsLike: Double? = null,
     val absHumidity: Double? = null,
     val tip: String? = null,
+    val placeName: String = "",
+    val placeEmoji: String = "",
+    val placeGroup: String = "indoor",
+    val comfortState: String = "ok",
+    val sunWarning: Boolean = false,
 )
+
+class AlertItem(val id: Int, val device: String, val emoji: String, val level: String, val title: String, val message: String, val sinceH: String)
 
 class Snapshot(
     val refreshMinutes: Int,
     val dashboardUrl: String,
     val devices: List<Dev>,
     val fetchedAt: Long,
+    val alerts: List<AlertItem> = emptyList(),
+    val ventilation: String? = null,
+    val ventilationState: String? = null,
 ) {
+    /** Najvážnejšie aktívne hlásenie zariadenia (podľa názvu). */
+    fun alertFor(d: Dev): AlertItem? = alerts.firstOrNull { it.device == d.name }
+
     fun device(slug: String?): Dev? = devices.firstOrNull { it.slug == slug } ?: devices.firstOrNull()
 
     companion object {
@@ -68,9 +81,22 @@ class Snapshot(
                     feelsLike = d.d("feels_like"),
                     absHumidity = d.d("abs_humidity"),
                     tip = if (d.isNull("tip")) null else d.optString("tip").ifBlank { null },
+                    placeName = d.optJSONObject("placement")?.optString("name").orEmpty(),
+                    placeEmoji = d.optJSONObject("placement")?.optString("emoji").orEmpty(),
+                    placeGroup = d.optJSONObject("placement")?.optString("group")?.ifBlank { null } ?: "indoor",
+                    comfortState = d.optString("comfort_state").ifBlank { "ok" },
+                    sunWarning = d.optBoolean("sun_warning"),
                 )
             }
-            return Snapshot(o.optInt("refresh_minutes", 15), o.optString("dashboard_url"), devs, fetchedAt)
+            val al = o.optJSONArray("alerts") ?: JSONArray()
+            val alerts = (0 until al.length()).map { i ->
+                val a = al.getJSONObject(i)
+                AlertItem(a.optInt("id"), a.optString("device"), a.optString("emoji"), a.optString("level"),
+                    a.optString("title"), a.optString("message"), a.optString("since_h"))
+            }
+            val v = o.optJSONObject("ventilation")
+            return Snapshot(o.optInt("refresh_minutes", 15), o.optString("dashboard_url"), devs, fetchedAt, alerts,
+                v?.optString("text")?.ifBlank { null }, v?.optString("state"))
         }
     }
 }

@@ -32,6 +32,36 @@
   $('#fName').addEventListener('input', () => { if (!slugTouched) $('#fSlug').value = slugify($('#fName').value); });
   $('#fSlug').addEventListener('input', () => { slugTouched = true; $('#fSlug').value = $('#fSlug').value.toLowerCase().replace(/[^a-z0-9_-]/g, ''); });
 
+  // Umiestnenie – návrhy a normy
+  const PL = JSON.parse(document.getElementById('placementsData')?.textContent || '{}');
+  const plSel = $('#fPlacement');
+  const hint = document.getElementById('placeHint');
+  const fmtR = (r, u) => r[0] === null && r[1] === null ? null : r[0] === null ? `do ${r[1]}${u}` : r[1] === null ? `od ${r[0]}${u}` : `${r[0]}–${r[1]}${u}`;
+  const fmtI = (s) => s % 3600 === 0 ? `${s / 3600} h` : s % 60 === 0 ? `${s / 60} min` : `${s} s`;
+  let userTouchedInterval = false;
+  function showPlacement(apply) {
+    const p = PL[plSel.value];
+    if (!p) return;
+    const norm = [fmtR(p.t, ' °C'), fmtR(p.h, ' %')].filter(Boolean).join(' · ') || 'vyhodnocuje sa ako počasie';
+    const flags = [p.frost ? '🧊 hlási mráz' : '', p.mold ? '🍄 sleduje pleseň' : '', p.sun ? '☀️ ovplyvnené slnkom' : ''].filter(Boolean).join(' · ');
+    hint.innerHTML = `<div class="ph-row"><span class="ph-badge"></span><b class="ph-name"></b></div>
+      <div class="ph-norm"><i class="bi bi-rulers"></i> Norma: <b class="ph-n"></b>${flags ? ' · <span class="ph-f"></span>' : ''}</div>
+      <div class="ph-note"><i class="bi bi-lightbulb"></i> <span class="ph-t"></span></div>
+      <div class="ph-int"><i class="bi bi-clock"></i> Odporúčaný interval: <b>${fmtI(p.interval)}</b> · hlásenie po ${p.persist} min
+        <button type="button" class="btn btn-sm btn-ghost ms-1 py-0" id="useInterval">Použiť</button></div>`;
+    hint.querySelector('.ph-badge').textContent = p.group;
+    hint.querySelector('.ph-name').textContent = p.emoji + ' ' + p.name;
+    hint.querySelector('.ph-n').textContent = norm;
+    if (flags) hint.querySelector('.ph-f').textContent = flags;
+    hint.querySelector('.ph-t').textContent = p.note;
+    hint.querySelector('#useInterval').addEventListener('click', () => setIntervalSec(p.interval));
+    $('#fTmin').placeholder = p.t[0] ?? '–'; $('#fTmax').placeholder = p.t[1] ?? '–';
+    $('#fHmin').placeholder = p.h[0] ?? '–'; $('#fHmax').placeholder = p.h[1] ?? '–';
+    if (apply && !userTouchedInterval) setIntervalSec(p.interval);
+  }
+  plSel?.addEventListener('change', () => showPlacement(true));
+  ['#fIntervalValue', '#fIntervalUnit'].forEach((sel) => $(sel).addEventListener('input', () => { userTouchedInterval = true; }));
+
   modalEl.addEventListener('show.bs.modal', (ev) => {
     const btn = ev.relatedTarget;
     const edit = btn && btn.dataset.mode === 'edit';
@@ -50,7 +80,12 @@
     $('#fActive').checked = edit ? d.is_active : true;
     const color = edit ? d.color : '#6366f1';
     form.querySelectorAll('[name=color]').forEach((r) => (r.checked = r.value === color));
-    setIntervalSec(edit ? d.interval : 60);
+    setIntervalSec(edit ? d.interval : 300);
+    userTouchedInterval = edit;
+    plSel.value = edit && d.placement ? d.placement : 'obyvacka';
+    $('#fAlerts').checked = edit ? d.alerts_enabled !== false : true;
+    ['t_min', 't_max', 'h_min', 'h_max'].forEach((k) => { form.querySelector(`[name=${k}]`).value = edit && d[k] !== null && d[k] !== undefined ? Number(d[k]) : ''; });
+    showPlacement(false);
   });
   modalEl.addEventListener('shown.bs.modal', () => $('#fName').focus());
 

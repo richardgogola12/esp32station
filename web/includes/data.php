@@ -69,14 +69,16 @@ function devices_summary(array $devices): array
             'trend_t'     => ($p && $t !== null) ? round($t - (float)$p['temperature'], 1) : null,
             'trend_h'     => ($p && $h !== null) ? round($h - (float)$p['humidity'], 1) : null,
             'dew_point'   => ($t !== null && $h !== null) ? dew_point($t, $h) : null,
-            'comfort'     => ($t !== null && $h !== null) ? comfort_label($t, $h) : null,
+            'placement'   => device_profile($d),
+            'comfort'     => null,
+            'comfort_state' => null,
             'yesterday_t' => $y ? round((float)$y['temperature'], 1) : null,
             'yesterday_h' => $y ? round((float)$y['humidity'], 1) : null,
             'vs_yesterday_t' => ($y && $t !== null) ? round($t - (float)$y['temperature'], 1) : null,
             'vs_yesterday_h' => ($y && $h !== null) ? round($h - (float)$y['humidity'], 1) : null,
-            'feels_like'  => ($t !== null && $h !== null) ? feels_like($t, $h) : null,
+            'feels_like'  => null,
             'abs_humidity' => ($t !== null && $h !== null) ? abs_humidity($t, $h) : null,
-            'tip'         => ($t !== null && $h !== null) ? air_tip($t, $h) : null,
+            'tip'         => null,
             'today'       => isset($today[$id]) ? [
                 'tmin' => round((float)$today[$id]['tmin'], 1),
                 'tmax' => round((float)$today[$id]['tmax'], 1),
@@ -88,7 +90,43 @@ function devices_summary(array $devices): array
             ] : null,
         ];
     }
+
+    // Druhý krok: hodnotenie podľa umiestnenia (potrebuje aj vonkajšie meranie)
+    $ref = pick_outdoor($out);
+    $refData = $ref ? ['t' => (float)$ref['temperature'], 'abs' => $ref['humidity'] !== null ? abs_humidity((float)$ref['temperature'], (float)$ref['humidity']) : null] : null;
+    $day = is_daytime();
+    foreach ($out as &$s) {
+        $p = $s['placement'];
+        if ($s['temperature'] === null || $s['humidity'] === null) {
+            continue;
+        }
+        $c = profile_comfort($p, $s['temperature'], $s['humidity']);
+        $s['comfort'] = $c['label'];
+        $s['comfort_state'] = $c['state'];
+        $s['feels_like'] = $p['feels'] ? feels_like($s['temperature'], $s['humidity']) : null;
+        $s['tip'] = profile_tip($p, $s['temperature'], $s['humidity'], ($ref && $ref['id'] !== $s['id']) ? $refData : null, $day, $s['trend_t']);
+        if ($p['sun'] && $day && $s['online']) {
+            $s['sun_warning'] = true;
+        }
+    }
+    unset($s);
+    foreach ($out as &$s) {
+        unset($s['placement']['note']);
+        $s['sun_warning'] = $s['sun_warning'] ?? false;
+        $s['is_reference'] = $ref !== null && $ref['id'] === $s['id'];
+    }
+    unset($s);
     return $out;
+}
+
+/** Krátka verejná podoba umiestnenia (pre API a widgety). */
+function placement_public(array $p): array
+{
+    return [
+        'key' => $p['key'], 'name' => $p['name'], 'emoji' => $p['emoji'], 'icon' => $p['icon'],
+        'group' => $p['group'], 'group_name' => placement_groups()[$p['group']], 'sun' => $p['sun'],
+        't' => $p['t'], 'h' => $p['h'],
+    ];
 }
 
 function dew_point(float $t, float $h): ?float

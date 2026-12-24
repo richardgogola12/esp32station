@@ -56,5 +56,11 @@ return [
     // Koľko dní uchovávať merania (0 = navždy)
     'retention_days' => 365,
 
+    // Aktualizácie webu z GitHub Releases (Administrácia → Aktualizácia, iba admin)
+    'update' => [
+        'repo'         => 'richardgogola12/esp32station',
+        'github_token' => '',          // iba ak je repo súkromné
+    ],
+
     'debug' => false,
 ];

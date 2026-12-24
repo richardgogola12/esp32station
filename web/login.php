@@ -22,14 +22,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif ($username === '' || $password === '') {
         $error = 'Vyplň meno aj heslo.';
     } else {
-        $st = db()->prepare('SELECT id, password_hash FROM ' . t('users') . ' WHERE username = ? OR email = ? LIMIT 1');
+        $st = db()->prepare('SELECT id, password_hash, is_blocked FROM ' . t('users') . ' WHERE username = ? OR email = ? LIMIT 1');
         $st->execute([$username, mb_strtolower($username)]);
         $u = $st->fetch();
         // Rovnaká časová náročnosť aj pre neexistujúceho používateľa
         $hash = $u['password_hash'] ?? '$2y$10$EyS2/dUiiKmITbxQ2Vnq1eysd.TlYXd6N9m.Zset/4rHAxZn6oWBG';
         $valid = password_verify($password, $hash) && $u;
 
-        if ($valid) {
+        if ($valid && (int)$u['is_blocked'] === 1) {
+            $error = 'Účet je zablokovaný. Kontaktuj administrátora.';
+        } elseif ($valid) {
             if (password_needs_rehash($u['password_hash'], PASSWORD_DEFAULT)) {
                 db()->prepare('UPDATE ' . t('users') . ' SET password_hash = ? WHERE id = ?')
                     ->execute([password_hash($password, PASSWORD_DEFAULT), $u['id']]);
@@ -38,9 +40,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             login_user((int)$u['id']);
             redirect(safe_next());
         }
-        login_record($ip, $username);
-        usleep(random_int(150000, 400000));
-        $error = 'Nesprávne meno alebo heslo.';
+        if (!$error) {
+            login_record($ip, $username);
+            usleep(random_int(150000, 400000));
+            $error = 'Nesprávne meno alebo heslo.';
+        }
     }
 }
 
@@ -86,7 +90,7 @@ require __DIR__ . '/includes/header.php';
       <button class="btn btn-primary btn-lg w-100" type="submit">Prihlásiť sa</button>
     </form>
 
-    <?php if (cfg('allow_register')): ?>
+    <?php if (registration_open()): ?>
       <p class="text-center text-secondary mt-4 mb-0">Nemáš účet? <a href="<?= e(url('register.php')) ?>" class="fw-semibold">Zaregistruj sa</a></p>
     <?php endif; ?>
   </div>

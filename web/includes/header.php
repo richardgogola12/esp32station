@@ -13,11 +13,18 @@ send_security_headers();
 $nav = [
     'dashboard' => ['index.php',    'bi-grid-1x2',     'Prehľad'],
     'history'   => ['history.php',  'bi-graph-up',     'História'],
+    'alerts'    => ['alerts.php',   'bi-bell',         'Hlásenia'],
     'compare'   => ['compare.php',  'bi-arrow-left-right', 'Porovnanie'],
     'devices'   => ['devices.php',  'bi-cpu',          'Zariadenia'],
     'shares'    => ['shares.php',   'bi-share',        'Zdieľanie'],
     'settings'  => ['settings.php', 'bi-gear',         'Nastavenia'],
 ];
+if ($user && is_admin($user)) {
+    $nav['admin'] = ['admin.php', 'bi-shield-lock', 'Administrácia'];
+}
+$alertCount = $user ? alerts_count((int)$user['id']) : 0;
+// na mobile v spodnej lište len 5 hlavných položiek (ostatné sú v Nastaveniach)
+$bottomNav = array_intersect_key($nav, array_flip(['dashboard', 'history', 'alerts', 'devices', 'settings']));
 ?>
 <!doctype html>
 <html lang="sk" data-bs-theme="dark">
@@ -57,6 +64,7 @@ $nav = [
     <?php foreach ($nav as $key => [$href, $icon, $label]): ?>
       <a class="<?= $activeNav === $key ? 'active' : '' ?>" href="<?= e(url($href)) ?>">
         <i class="bi <?= $icon ?>"></i><span><?= e($label) ?></span>
+        <?php if ($key === 'alerts' && $alertCount): ?><span class="nav-badge"><?= $alertCount ?></span><?php endif; ?>
       </a>
     <?php endforeach; ?>
   </nav>

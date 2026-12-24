@@ -76,6 +76,13 @@ try {
     db()->prepare('UPDATE ' . t('devices') . ' SET last_temperature = ?, last_humidity = ?, last_rssi = ?, last_seen_at = ?, last_ip = ? WHERE id = ?')
         ->execute([round($temp, 2), round($hum, 2), $rssi, $ts, client_ip(), $dev['id']]);
 
+    // Hlásenia podľa umiestnenia (chyba tu nesmie zablokovať zápis merania)
+    try {
+        alerts_evaluate($dev, round($temp, 2), round($hum, 2));
+    } catch (Throwable $ex) {
+        error_log('[esp32dth] alerts: ' . $ex->getMessage());
+    }
+
     // Občasné premazanie starých dát
     $ret = (int)cfg('retention_days', 365);
     if ($ret > 0 && random_int(1, 200) === 1) {

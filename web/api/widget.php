@@ -26,7 +26,7 @@ if (!preg_match('/^[a-f0-9]{40}$/', $token)) {
 }
 
 try {
-    $st = db()->prepare('SELECT id, username, widget_refresh_min FROM ' . t('users') . ' WHERE widget_token_hash = ? LIMIT 1');
+    $st = db()->prepare('SELECT id, username, widget_refresh_min FROM ' . t('users') . ' WHERE widget_token_hash = ? AND is_blocked = 0 LIMIT 1');
     $st->execute([hash('sha256', $token)]);
     $u = $st->fetch();
     if (!$u) {
@@ -35,6 +35,10 @@ try {
     }
 
     $devices = array_values(array_filter(user_devices((int)$u['id']), fn($d) => (int)$d['is_active'] === 1));
+    try {
+        alerts_check_offline($devices);
+    } catch (PDOException $e) {
+    }
     $sum = devices_summary($devices);
     $spark = sparklines(array_column($sum, 'id'));
 
@@ -44,6 +48,10 @@ try {
             'slug'        => $s['slug'],
             'name'        => $s['name'],
             'location'    => (string)$s['location'],
+            'placement'   => placement_public($s['placement']),
+            'comfort_state' => $s['comfort_state'],
+            'sun_warning' => $s['sun_warning'],
+            'is_reference' => $s['is_reference'],
             'temperature' => $s['temperature'],
             'humidity'    => $s['humidity'],
             'dew_point'   => $s['dew_point'],
@@ -71,6 +79,8 @@ try {
         'server_time'     => now(),
         'dashboard_url'   => absolute_url('index.php'),
         'devices'         => $out,
+        'alerts'          => array_map('alert_public', alerts_active((int)$u['id'])),
+        'ventilation'     => ($v = ventilation_advice($sum)) ? ['state' => $v['state'], 'text' => $v['text']] : null,
     ]);
 } catch (PDOException $ex) {
     error_log('[esp32dth] widget: ' . $ex->getMessage());

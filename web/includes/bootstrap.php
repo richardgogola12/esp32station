@@ -11,7 +11,10 @@ if (PHP_VERSION_ID < 80000) {
 }
 
 define('APP_ROOT', dirname(__DIR__));
-define('APP_VERSION', '1.2.0');
+define('APP_VERSION', (static function (): string {
+    $j = @json_decode((string)@file_get_contents(APP_ROOT . '/version.json'), true);
+    return is_array($j) && !empty($j['version']) ? (string)$j['version'] : '1.3.0';
+})());
 
 $GLOBALS['__esp32dth_cfg'] = require APP_ROOT . '/config.php';
 
@@ -37,6 +40,8 @@ if (cfg('debug')) {
 }
 
 require __DIR__ . '/data.php';
+require __DIR__ . '/placements.php';
+require __DIR__ . '/alerts.php';
 
 /* ------------------------------------------------------------------ DB */
 
@@ -69,6 +74,7 @@ function db(): PDO
         PDO::ATTR_EMULATE_PREPARES   => false,
     ]);
     $pdo->exec('SET time_zone = ' . $pdo->quote((new DateTime())->format('P')));
+    ensure_schema();
     return $pdo;
 }
 
@@ -308,10 +314,10 @@ function current_user(): ?array
     if ($id <= 0) {
         return $cache = null;
     }
-    $st = db()->prepare('SELECT id, username, email, widget_refresh_min, widget_token_hint, created_at, last_login_at FROM ' . t('users') . ' WHERE id = ?');
+    $st = db()->prepare('SELECT id, username, email, widget_refresh_min, widget_token_hint, created_at, last_login_at, is_admin, is_blocked FROM ' . t('users') . ' WHERE id = ?');
     $st->execute([$id]);
     $u = $st->fetch();
-    if (!$u) {
+    if (!$u || (int)$u['is_blocked'] === 1) {
         sess_unset('uid');
         return $cache = null;
     }
@@ -492,43 +498,143 @@ function decrypt_secret(?string $enc): ?string
 }
 
 /** Doplní chýbajúce stĺpce pri aktualizácii aplikácie (bez ručného zásahu do DB). */
-function ensure_schema(): void
+const SCHEMA_VERSION = 3;
+
+/**
+ * Doplní chýbajúce tabuľky a stĺpce pri aktualizácii aplikácie (bez ručného zásahu do DB).
+ * Beží automaticky pri prvom pripojení k DB; hotová verzia schémy sa zapamätá v storage/schema.ver.
+ */
+function ensure_schema(bool $force = false): void
 {
+    static $done = false;
+    if ($done && !$force) {
+        return;
+    }
+    $done = true;
+    $flag = APP_ROOT . '/storage/schema.ver';
+    if (!$force && is_file($flag) && (int)@file_get_contents($flag) >= SCHEMA_VERSION) {
+        return;
+    }
     try {
-        $tbl = t('devices');
-        $has = db()->query("SHOW COLUMNS FROM `$tbl` LIKE 'api_key_enc'")->fetch();
-        if (!$has) {
-            db()->exec("ALTER TABLE `$tbl` ADD COLUMN `api_key_enc` VARCHAR(255) NULL DEFAULT NULL AFTER `api_key_hint`");
-        }
+        $pdo = db();
+        $has = fn(string $tbl, string $col) => (bool)$pdo->query("SHOW COLUMNS FROM `$tbl` LIKE " . $pdo->quote($col))->fetch();
+        $tableExists = fn(string $tbl) => (bool)$pdo->query('SHOW TABLES LIKE ' . $pdo->quote($tbl))->fetch();
         $ut = t('users');
-        if (!db()->query("SHOW COLUMNS FROM `$ut` LIKE 'widget_token_enc'")->fetch()) {
-            db()->exec("ALTER TABLE `$ut` ADD COLUMN `widget_token_enc` VARCHAR(255) NULL DEFAULT NULL AFTER `widget_token_hint`");
+        $dt = t('devices');
+        if (!$tableExists($ut) || !$tableExists($dt)) {
+            return; // ešte nenainštalované
+        }
+        $addCols = [
+            $dt => [
+                'api_key_enc'    => "VARCHAR(255) NULL DEFAULT NULL AFTER `api_key_hint`",
+                'placement'      => "VARCHAR(32) NOT NULL DEFAULT 'obyvacka' AFTER `location`",
+                't_min'          => "DECIMAL(5,1) NULL DEFAULT NULL",
+                't_max'          => "DECIMAL(5,1) NULL DEFAULT NULL",
+                'h_min'          => "DECIMAL(5,1) NULL DEFAULT NULL",
+                'h_max'          => "DECIMAL(5,1) NULL DEFAULT NULL",
+                'alerts_enabled' => "TINYINT(1) NOT NULL DEFAULT 1",
+            ],
+            $ut => [
+                'widget_token_enc' => "VARCHAR(255) NULL DEFAULT NULL AFTER `widget_token_hint`",
+                'is_admin'         => "TINYINT(1) NOT NULL DEFAULT 0",
+                'is_blocked'       => "TINYINT(1) NOT NULL DEFAULT 0",
+            ],
+        ];
+        foreach ($addCols as $tbl => $cols) {
+            foreach ($cols as $col => $def) {
+                if (!$has($tbl, $col)) {
+                    $pdo->exec("ALTER TABLE `$tbl` ADD COLUMN `$col` $def");
+                }
+            }
         }
         $sh = t('shares');
-        if (!db()->query('SHOW TABLES LIKE ' . db()->quote($sh))->fetch()) {
-            db()->exec("CREATE TABLE IF NOT EXISTS `$sh` (
-              `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
-              `user_id` INT UNSIGNED NOT NULL,
-              `token` CHAR(32) NOT NULL,
-              `name` VARCHAR(80) NOT NULL,
-              `device_ids` VARCHAR(500) NOT NULL,
-              `max_days` SMALLINT UNSIGNED NOT NULL DEFAULT 7,
-              `show_location` TINYINT(1) NOT NULL DEFAULT 1,
-              `is_active` TINYINT(1) NOT NULL DEFAULT 1,
-              `expires_at` DATETIME NULL DEFAULT NULL,
-              `views` INT UNSIGNED NOT NULL DEFAULT 0,
-              `last_view_at` DATETIME NULL DEFAULT NULL,
-              `created_at` DATETIME NOT NULL,
-              PRIMARY KEY (`id`),
-              UNIQUE KEY `uq_{$sh}_token` (`token`),
-              KEY `ix_{$sh}_user` (`user_id`)
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+        $pdo->exec("CREATE TABLE IF NOT EXISTS `$sh` (
+          `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+          `user_id` INT UNSIGNED NOT NULL,
+          `token` CHAR(32) NOT NULL,
+          `name` VARCHAR(80) NOT NULL,
+          `device_ids` VARCHAR(500) NOT NULL,
+          `max_days` SMALLINT UNSIGNED NOT NULL DEFAULT 7,
+          `show_location` TINYINT(1) NOT NULL DEFAULT 1,
+          `is_active` TINYINT(1) NOT NULL DEFAULT 1,
+          `expires_at` DATETIME NULL DEFAULT NULL,
+          `views` INT UNSIGNED NOT NULL DEFAULT 0,
+          `last_view_at` DATETIME NULL DEFAULT NULL,
+          `created_at` DATETIME NOT NULL,
+          PRIMARY KEY (`id`),
+          UNIQUE KEY `uq_{$sh}_token` (`token`),
+          KEY `ix_{$sh}_user` (`user_id`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+        $al = t('alerts');
+        $pdo->exec("CREATE TABLE IF NOT EXISTS `$al` (
+          `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+          `user_id` INT UNSIGNED NOT NULL,
+          `device_id` INT UNSIGNED NOT NULL,
+          `code` VARCHAR(32) NOT NULL,
+          `level` VARCHAR(10) NOT NULL DEFAULT 'warning',
+          `title` VARCHAR(120) NOT NULL,
+          `message` VARCHAR(255) NOT NULL DEFAULT '',
+          `value` DECIMAL(7,2) NULL DEFAULT NULL,
+          `started_at` DATETIME NOT NULL,
+          `raised_at` DATETIME NULL DEFAULT NULL,
+          `last_at` DATETIME NOT NULL,
+          `resolved_at` DATETIME NULL DEFAULT NULL,
+          `seen` TINYINT(1) NOT NULL DEFAULT 0,
+          PRIMARY KEY (`id`),
+          KEY `ix_{$al}_open` (`device_id`, `code`, `resolved_at`),
+          KEY `ix_{$al}_user` (`user_id`, `raised_at`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+        // Ak ešte nikto nie je admin, admin je prvý používateľ (alebo admin_user_id z config.php)
+        if (!(int)$pdo->query("SELECT COUNT(*) FROM `$ut` WHERE is_admin = 1")->fetchColumn()) {
+            $aid = (int)cfg('admin_user_id', 0);
+            if ($aid <= 0) {
+                $aid = (int)$pdo->query("SELECT MIN(id) FROM `$ut`")->fetchColumn();
+            }
+            if ($aid > 0) {
+                $pdo->prepare("UPDATE `$ut` SET is_admin = 1 WHERE id = ?")->execute([$aid]);
+            }
         }
+        @file_put_contents($flag, (string)SCHEMA_VERSION);
     } catch (PDOException $e) {
         error_log('[esp32dth] ensure_schema: ' . $e->getMessage());
     }
 }
 
+/* ------------------------------------------------------------------ Admin a aktualizácie */
+
+function is_admin(?array $u = null): bool
+{
+    $u ??= current_user();
+    return $u !== null && (int)($u['is_admin'] ?? 0) === 1;
+}
+
+function require_admin(): array
+{
+    $u = require_login();
+    if (!is_admin($u)) {
+        http_response_code(403);
+        flash('danger', 'Táto časť je len pre administrátora.');
+        redirect('index.php');
+    }
+    return $u;
+}
+
+function app_updater(): AppUpdater
+{
+    require_once __DIR__ . '/updater.php';
+    return new AppUpdater([
+        'repo'          => (string)cfg('update.repo', 'richardgogola12/esp32station'),
+        'github_token'  => (string)cfg('update.github_token', ''),
+        'app_dir'       => APP_ROOT,
+        'pdo'           => db(),
+        'table_prefix'  => t(''),
+        'preserve'      => ['config.php', 'storage/', 'version.local.json'],
+        'backup_dir'    => APP_ROOT . '/storage/backups',
+        'asset_pattern' => '/^esp32dth-web.*\.zip$/i',
+        'skip_tables'   => ['readings', 'login_attempts'],
+    ]);
+}
 
 /* ------------------------------------------------------------------ Zdieľanie */
 
@@ -552,4 +658,10 @@ function share_devices(array $sh): array
 {
     $ids = array_filter(array_map('intval', explode(',', (string)$sh['device_ids'])));
     return array_values(array_filter(user_devices((int)$sh['user_id']), fn($d) => in_array((int)$d['id'], $ids, true) && (int)$d['is_active'] === 1));
+}
+
+/** Je povolená registrácia? (config.php + prepínač v administrácii) */
+function registration_open(): bool
+{
+    return (bool)cfg('allow_register') && !is_file(APP_ROOT . '/storage/register.off');
 }

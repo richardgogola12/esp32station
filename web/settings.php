@@ -101,11 +101,25 @@ require __DIR__ . '/includes/header.php';
 </div>
 <?php endif; ?>
 
-<a class="glass panel d-flex align-items-center gap-3 mb-4 text-reset d-lg-none" href="<?= e(url('shares.php')) ?>">
-  <div class="icon-bubble sm"><i class="bi bi-share"></i></div>
-  <div class="flex-grow-1"><div class="fw-semibold">Zdieľanie</div><div class="small text-secondary">Verejné odkazy na merania pre rodinu</div></div>
-  <i class="bi bi-chevron-right text-secondary"></i>
-</a>
+<div class="mobile-links d-lg-none mb-4">
+  <a class="glass panel d-flex align-items-center gap-3 text-reset" href="<?= e(url('compare.php')) ?>">
+    <div class="icon-bubble sm"><i class="bi bi-arrow-left-right"></i></div>
+    <div class="flex-grow-1"><div class="fw-semibold">Porovnanie</div><div class="small text-secondary">Dnes vs. včera, týždne, mesiace</div></div>
+    <i class="bi bi-chevron-right text-secondary"></i>
+  </a>
+  <a class="glass panel d-flex align-items-center gap-3 text-reset" href="<?= e(url('shares.php')) ?>">
+    <div class="icon-bubble sm"><i class="bi bi-share"></i></div>
+    <div class="flex-grow-1"><div class="fw-semibold">Zdieľanie</div><div class="small text-secondary">Verejné odkazy na merania pre rodinu</div></div>
+    <i class="bi bi-chevron-right text-secondary"></i>
+  </a>
+  <?php if (is_admin($u)): ?>
+  <a class="glass panel d-flex align-items-center gap-3 text-reset" href="<?= e(url('admin.php')) ?>">
+    <div class="icon-bubble sm"><i class="bi bi-shield-lock"></i></div>
+    <div class="flex-grow-1"><div class="fw-semibold">Administrácia</div><div class="small text-secondary">Používatelia, stav servera, aktualizácia z GitHubu</div></div>
+    <i class="bi bi-chevron-right text-secondary"></i>
+  </a>
+  <?php endif; ?>
+</div>
 
 <div class="row g-4">
   <div class="col-12 col-xl-6">

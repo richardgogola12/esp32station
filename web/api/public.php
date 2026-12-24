@@ -26,6 +26,7 @@ try {
             $out[] = [
                 'id' => $s['id'], 'name' => $s['name'],
                 'location' => (int)$sh['show_location'] ? (string)$s['location'] : '',
+                'placement' => placement_public($s['placement']), 'comfort_state' => $s['comfort_state'], 'sun_warning' => $s['sun_warning'],
                 'temperature' => $s['temperature'], 'humidity' => $s['humidity'],
                 'trend_t' => $s['trend_t'], 'trend_h' => $s['trend_h'],
                 'dew_point' => $s['dew_point'], 'feels_like' => $s['feels_like'], 'abs_humidity' => $s['abs_humidity'],
@@ -34,7 +35,9 @@ try {
                 'spark' => $spark[$s['id']] ?? null,
             ];
         }
-        json_out(['ok' => true, 'devices' => $out, 'max_days' => (int)$sh['max_days'], 'server_time' => now()]);
+        $alerts = array_map(fn($a) => ['device' => $a['device_name'], 'title' => $a['title'], 'message' => $a['message'], 'level' => $a['level'], 'icon' => alert_icon($a['code'])],
+            alerts_active((int)$sh['user_id'], array_column($devices, 'id')));
+        json_out(['ok' => true, 'devices' => $out, 'alerts' => $alerts, 'max_days' => (int)$sh['max_days'], 'server_time' => now()]);
     }
 
     if ($action === 'series') {

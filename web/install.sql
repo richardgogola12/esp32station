@@ -14,6 +14,8 @@ CREATE TABLE IF NOT EXISTS `esp32dth_users` (
   `widget_refresh_min` SMALLINT UNSIGNED NOT NULL DEFAULT 15,
   `created_at`         DATETIME     NOT NULL,
   `last_login_at`      DATETIME     NULL DEFAULT NULL,
+  `is_admin`           TINYINT(1)   NOT NULL DEFAULT 0,
+  `is_blocked`         TINYINT(1)   NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_esp32dth_users_username` (`username`),
   UNIQUE KEY `uq_esp32dth_users_email` (`email`),
@@ -27,6 +29,7 @@ CREATE TABLE IF NOT EXISTS `esp32dth_devices` (
   `name`             VARCHAR(60)  NOT NULL,
   `description`      VARCHAR(500) NULL DEFAULT NULL,
   `location`         VARCHAR(80)  NULL DEFAULT NULL,
+  `placement`        VARCHAR(32)  NOT NULL DEFAULT 'obyvacka',
   `color`            VARCHAR(7)   NOT NULL DEFAULT '#6366f1',
   `api_key_hash`     CHAR(64)     NOT NULL,
   `api_key_hint`     VARCHAR(8)   NOT NULL,
@@ -35,6 +38,11 @@ CREATE TABLE IF NOT EXISTS `esp32dth_devices` (
   `temp_offset`      DECIMAL(4,1) NOT NULL DEFAULT 0.0,
   `hum_offset`       DECIMAL(4,1) NOT NULL DEFAULT 0.0,
   `is_active`        TINYINT(1)   NOT NULL DEFAULT 1,
+  `alerts_enabled`   TINYINT(1)   NOT NULL DEFAULT 1,
+  `t_min`            DECIMAL(5,1) NULL DEFAULT NULL,
+  `t_max`            DECIMAL(5,1) NULL DEFAULT NULL,
+  `h_min`            DECIMAL(5,1) NULL DEFAULT NULL,
+  `h_max`            DECIMAL(5,1) NULL DEFAULT NULL,
   `sort_order`       INT          NOT NULL DEFAULT 0,
   `last_temperature` DECIMAL(5,2) NULL DEFAULT NULL,
   `last_humidity`    DECIMAL(5,2) NULL DEFAULT NULL,
@@ -102,4 +110,24 @@ CREATE TABLE IF NOT EXISTS `esp32dth_shares` (
   UNIQUE KEY `uq_esp32dth_shares_token` (`token`),
   KEY `ix_esp32dth_shares_user` (`user_id`),
   CONSTRAINT `fk_esp32dth_shares_user` FOREIGN KEY (`user_id`) REFERENCES `esp32dth_users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `esp32dth_alerts` (
+  `id`          INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `user_id`     INT UNSIGNED NOT NULL,
+  `device_id`   INT UNSIGNED NOT NULL,
+  `code`        VARCHAR(32)  NOT NULL,
+  `level`       VARCHAR(10)  NOT NULL DEFAULT 'warning',
+  `title`       VARCHAR(120) NOT NULL,
+  `message`     VARCHAR(255) NOT NULL DEFAULT '',
+  `value`       DECIMAL(7,2) NULL DEFAULT NULL,
+  `started_at`  DATETIME     NOT NULL,
+  `raised_at`   DATETIME     NULL DEFAULT NULL,
+  `last_at`     DATETIME     NOT NULL,
+  `resolved_at` DATETIME     NULL DEFAULT NULL,
+  `seen`        TINYINT(1)   NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  KEY `ix_esp32dth_alerts_open` (`device_id`, `code`, `resolved_at`),
+  KEY `ix_esp32dth_alerts_user` (`user_id`, `raised_at`),
+  CONSTRAINT `fk_esp32dth_alerts_device` FOREIGN KEY (`device_id`) REFERENCES `esp32dth_devices` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

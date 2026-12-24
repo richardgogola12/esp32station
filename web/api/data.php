@@ -17,13 +17,17 @@ $action = (string)($_GET['action'] ?? 'latest');
 
 try {
     if ($action === 'latest') {
+        try {
+            alerts_check_offline($devices);
+        } catch (PDOException $e) {
+        }
         $sum = devices_summary($devices);
         $spark = sparklines(array_column($sum, 'id'));
         foreach ($sum as &$s) {
             $s['spark'] = $spark[$s['id']] ?? null;
         }
         unset($s);
-        json_out(['ok' => true, 'devices' => $sum, 'server_time' => now()]);
+        json_out(['ok' => true, 'devices' => $sum, 'alerts' => array_map('alert_public', alerts_active((int)$u['id'])), 'server_time' => now()]);
     }
 
     if ($action === 'series') {

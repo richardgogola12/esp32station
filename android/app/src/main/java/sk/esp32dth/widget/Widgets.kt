@@ -28,7 +28,7 @@ abstract class BaseWidget : AppWidgetProvider() {
     }
 
     override fun onDisabled(context: Context) {
-        if (WidgetRenderer.allWidgetIds(context).isEmpty()) Updater.cancel(context)
+        if (WidgetRenderer.allWidgetIds(context).isEmpty() && !Prefs.alertNotifications(context)) Updater.cancel(context)
     }
 }
 

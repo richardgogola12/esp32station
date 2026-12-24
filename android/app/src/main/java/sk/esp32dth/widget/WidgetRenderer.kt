@@ -57,7 +57,20 @@ object WidgetRenderer {
         return if (System.currentTimeMillis() - t < 20 * 3600_000L) hhmm.format(Date(t)) else dayHhmm.format(Date(t))
     }
 
-    private fun place(d: Dev) = d.location.ifBlank { "@" + d.slug }
+    private fun place(d: Dev): String {
+        val parts = listOf(d.placeName, d.location).filter { it.isNotBlank() }
+        return if (parts.isEmpty()) "@" + d.slug else parts.joinToString(" · ")
+    }
+
+    private fun title(d: Dev) = (if (d.placeEmoji.isNotBlank()) d.placeEmoji + " " else "") + d.name
+
+    /** Text do riadku s tipom: aktívne hlásenie má prednosť pred tipom. */
+    private fun tipLine(snap: Snapshot, d: Dev): String? {
+        val a = snap.alertFor(d)
+        if (a != null) return (if (a.level == "danger") "⛔ " else "⚠️ ") + a.title + " – " + a.message
+        if (d.sunWarning) return "☀️ Senzor je na slnku – ukazuje viac ako vzduch"
+        return d.tip
+    }
 
     fun render(ctx: Context, mgr: AppWidgetManager, id: Int, kind: Int, snap: Snapshot? = snapshot(ctx)) {
         val rv = RemoteViews(ctx.packageName, LAYOUTS.getValue(kind))
@@ -104,16 +117,19 @@ object WidgetRenderer {
 
         when (kind) {
             1 -> {
-                rv.setTextViewText(R.id.tName, d.name + if (d.online) "" else " · offline")
+                rv.setTextViewText(R.id.tName, title(d) + if (d.online) "" else " · offline")
                 rv.setImageViewResource(R.id.iDot, if (d.online) R.drawable.dot_online else R.drawable.dot_offline)
                 val tr = Fmt.trend(d.trendT, "° / h")
                 val today = if (d.tMin != null && flags and Opt.EXTRA != 0) "dnes ${Fmt.temp(d.tMin)}–${Fmt.temp(d.tMax)}" else ""
                 rv.setTextViewText(R.id.tTrend, listOf(tr, today).filter { it.isNotBlank() }.joinToString("  ·  "))
-                val ins = flags and Opt.INSIGHTS != 0 && d.tip != null
+                val line = tipLine(snap, d)
+                val hasAlert = snap.alertFor(d) != null
+                val ins = (flags and Opt.INSIGHTS != 0 || hasAlert) && line != null
                 rv.setViewVisibility(R.id.tTip, if (ins) View.VISIBLE else View.GONE)
                 if (ins) {
-                    val vs = d.vsYesterdayT?.let { " · oproti včera ${Fmt.delta(it, "°")}" } ?: ""
-                    rv.setTextViewText(R.id.tTip, d.tip + vs)
+                    val vs = if (hasAlert) "" else d.vsYesterdayT?.let { " · oproti včera ${Fmt.delta(it, "°")}" } ?: ""
+                    rv.setTextViewText(R.id.tTip, line + vs)
+                    rv.setInt(R.id.tTip, "setBackgroundResource", if (hasAlert) R.drawable.bg_tile_alert else R.drawable.bg_tile)
                 }
                 val fixed = 150 + (if (ins) 28 else 0) + (if (flags and Opt.PLACE != 0) 18 else 0) + (if (flags and (Opt.TIME or Opt.DATE) != 0) 34 else 0) - 50
                 val bw = ((wDp - 28) * scale).toInt()
@@ -121,7 +137,7 @@ object WidgetRenderer {
                 rv.setImageViewBitmap(R.id.imgChart, Bitmaps.chart(d.sparkT, d.sparkH, bw, bh, scale))
             }
             2 -> {
-                rv.setTextViewText(R.id.tName, d.name)
+                rv.setTextViewText(R.id.tName, title(d))
                 rv.setTextViewText(R.id.tStatus, if (d.online) "● online" else "● offline")
                 rv.setTextColor(R.id.tStatus, if (d.online) 0xFF22C55E.toInt() else 0xFFEF4444.toInt())
                 rv.setInt(R.id.tStatus, "setBackgroundResource", if (d.online) R.drawable.bg_pill_ok else R.drawable.bg_pill_off)
@@ -134,11 +150,15 @@ object WidgetRenderer {
                 rv.setTextViewText(R.id.tComfort, d.comfort ?: "–")
                 val ins = flags and Opt.INSIGHTS != 0
                 rv.setViewVisibility(R.id.rowStats2, if (ins) View.VISIBLE else View.GONE)
-                rv.setViewVisibility(R.id.tTip, if (ins && d.tip != null) View.VISIBLE else View.GONE)
+                val line = tipLine(snap, d)
+                val hasAlert = snap.alertFor(d) != null
+                rv.setViewVisibility(R.id.tTip, if ((ins || hasAlert) && line != null) View.VISIBLE else View.GONE)
+                rv.setInt(R.id.tTip, "setBackgroundResource", if (hasAlert) R.drawable.bg_tile_alert else R.drawable.bg_tile)
                 rv.setTextViewText(R.id.tVsY, Fmt.delta(d.vsYesterdayT, "°C"))
                 rv.setTextViewText(R.id.tFeels, Fmt.temp(d.feelsLike) + "C")
                 rv.setTextViewText(R.id.tAbs, d.absHumidity?.let { String.format(sk, "%.1f g/m³", it) } ?: "–")
-                if (d.tip != null) rv.setTextViewText(R.id.tTip, d.tip)
+                if (line != null) rv.setTextViewText(R.id.tTip, line)
+                rv.setTextColor(R.id.tComfort, when (d.comfortState) { "bad" -> 0xFFFCA5A5.toInt(); "warn" -> 0xFFFCD34D.toInt(); else -> 0xFFFFFFFF.toInt() })
                 val fixed = 205 + (if (extra) 52 else 0) + (if (ins) 80 else 0) + (if (flags and Opt.PLACE != 0) 18 else 0) +
                     (if (flags and (Opt.TIME or Opt.DATE) != 0) 40 else 0) - 40
                 val bw = ((wDp - 28) * scale).toInt()
@@ -179,8 +199,9 @@ object WidgetRenderer {
             arrayOf(R.id.row4, R.id.r4Dot, R.id.r4Name, R.id.r4Place, R.id.r4Spark, R.id.r4Temp, R.id.r4Hum),
         )
         val online = snap.devices.count { it.online }
-        rv.setTextViewText(R.id.tCount, "$online / ${snap.devices.size} online")
-        val allOk = online == snap.devices.size && snap.devices.isNotEmpty()
+        val nAlerts = snap.alerts.size
+        rv.setTextViewText(R.id.tCount, if (nAlerts > 0) "⚠️ $nAlerts hlásení" else "$online / ${snap.devices.size} online")
+        val allOk = online == snap.devices.size && snap.devices.isNotEmpty() && nAlerts == 0
         rv.setTextColor(R.id.tCount, if (allOk) 0xFF22C55E.toInt() else 0xFFF59E0B.toInt())
         rv.setInt(R.id.tCount, "setBackgroundResource", if (allOk) R.drawable.bg_pill_ok else R.drawable.bg_pill_off)
         rv.setViewVisibility(R.id.tEmpty, if (snap.devices.isEmpty()) View.VISIBLE else View.GONE)
@@ -193,7 +214,8 @@ object WidgetRenderer {
             } else {
                 rv.setViewVisibility(ids[0], View.VISIBLE)
                 rv.setImageViewResource(ids[1], if (d.online) R.drawable.dot_online else R.drawable.dot_offline)
-                rv.setTextViewText(ids[2], d.name)
+                val alert = snap.alertFor(d)
+                rv.setTextViewText(ids[2], title(d) + if (alert != null) " ⚠️" else "")
                 rv.setTextViewText(ids[3], place(d))
                 rv.setImageViewBitmap(ids[4], Bitmaps.spark(d.sparkT, Bitmaps.TEMP, sw, sh))
                 val arrow = when {

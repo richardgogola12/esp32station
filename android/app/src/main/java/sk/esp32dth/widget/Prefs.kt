@@ -53,6 +53,11 @@ object Prefs {
     fun widgetOptions(c: Context, id: Int, kind: Int): Int = sp(c).getInt("o_$id", Opt.defaults(kind))
     fun setWidgetOptions(c: Context, id: Int, opts: Int) = sp(c).edit().putInt("o_$id", opts).apply()
 
+    fun seenAlerts(c: Context): Set<Int> = (sp(c).getString("seen_alerts", "") ?: "").split(',').mapNotNull { it.toIntOrNull() }.toSet()
+    fun setSeenAlerts(c: Context, ids: Set<Int>) = sp(c).edit().putString("seen_alerts", ids.joinToString(",")).apply()
+    fun alertNotifications(c: Context): Boolean = sp(c).getBoolean("alert_notif", true)
+    fun setAlertNotifications(c: Context, on: Boolean) = sp(c).edit().putBoolean("alert_notif", on).apply()
+
     fun lastUpdateCheck(c: Context): Long = sp(c).getLong("upd_check", 0L)
     fun setLastUpdateCheck(c: Context, t: Long) = sp(c).edit().putLong("upd_check", t).apply()
     fun notifiedVersion(c: Context): Int = sp(c).getInt("upd_notified", 0)

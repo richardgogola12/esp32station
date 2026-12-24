@@ -18,7 +18,7 @@ object Updater {
             WidgetRenderer.renderAll(ctx)
             return false
         }
-        if (!force && WidgetRenderer.allWidgetIds(ctx).isEmpty()) {
+        if (!force && WidgetRenderer.allWidgetIds(ctx).isEmpty() && !Prefs.alertNotifications(ctx)) {
             // Žiadny widget na ploche – nič nesťahujeme, ale plán ponecháme
             schedule(ctx, Prefs.refreshMinutes(ctx) * 60_000L)
             return true
@@ -29,6 +29,7 @@ object Updater {
             Prefs.saveJson(ctx, json)
             Prefs.setRefreshMinutes(ctx, snap.refreshMinutes)
             WidgetRenderer.renderAll(ctx)
+            try { AlertNotifier.notifyNew(ctx, snap) } catch (e: Exception) { Log.w(TAG, "Notifikácia: ${e.message}") }
             schedule(ctx, snap.refreshMinutes * 60_000L)
             true
         } catch (e: Exception) {

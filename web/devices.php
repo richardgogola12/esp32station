@@ -30,7 +30,19 @@ function device_input(): array
         'hum_offset'  => round((float)str_replace(',', '.', (string)($_POST['hum_offset'] ?? '0')), 1),
         'is_active'   => isset($_POST['is_active']) ? 1 : 0,
         'color'       => in_array($color, DEVICE_COLORS, true) ? $color : '#6366f1',
+        'placement'   => isset(placements()[(string)($_POST['placement'] ?? '')]) ? (string)$_POST['placement'] : PLACEMENT_DEFAULT,
+        'alerts_enabled' => isset($_POST['alerts_enabled']) ? 1 : 0,
+        't_min' => num_or_null($_POST['t_min'] ?? null),
+        't_max' => num_or_null($_POST['t_max'] ?? null),
+        'h_min' => num_or_null($_POST['h_min'] ?? null),
+        'h_max' => num_or_null($_POST['h_max'] ?? null),
     ];
+}
+
+function num_or_null($v): ?float
+{
+    $v = trim(str_replace(',', '.', (string)$v));
+    return $v === '' || !is_numeric($v) ? null : round((float)$v, 1);
 }
 
 function device_errors(array $d, int $uid, int $exceptId = 0): array
@@ -42,6 +54,10 @@ function device_errors(array $d, int $uid, int $exceptId = 0): array
     if (mb_strlen($d['location']) > 80) $err[] = 'Umiestnenie môže mať najviac 80 znakov.';
     if ($d['interval'] < 10 || $d['interval'] > 86400) $err[] = 'Interval musí byť medzi 10 sekundami a 24 hodinami.';
     if (abs($d['temp_offset']) > 20 || abs($d['hum_offset']) > 30) $err[] = 'Korekcia je mimo povoleného rozsahu.';
+    foreach (['t_min', 't_max'] as $k) if ($d[$k] !== null && ($d[$k] < -40 || $d[$k] > 85)) $err[] = 'Limit teploty musí byť medzi -40 a 85 °C.';
+    foreach (['h_min', 'h_max'] as $k) if ($d[$k] !== null && ($d[$k] < 0 || $d[$k] > 100)) $err[] = 'Limit vlhkosti musí byť medzi 0 a 100 %.';
+    if ($d['t_min'] !== null && $d['t_max'] !== null && $d['t_min'] >= $d['t_max']) $err[] = 'Minimálna teplota musí byť nižšia ako maximálna.';
+    if ($d['h_min'] !== null && $d['h_max'] !== null && $d['h_min'] >= $d['h_max']) $err[] = 'Minimálna vlhkosť musí byť nižšia ako maximálna.';
     if (!$err) {
         $st = db()->prepare('SELECT id FROM ' . t('devices') . ' WHERE slug = ? AND id <> ?');
         $st->execute([$d['slug'], $exceptId]);
@@ -65,10 +81,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             foreach ($err as $er) flash('danger', $er);
         } else {
             [$key, $hash, $hint, $enc] = new_api_key();
-            db()->prepare("INSERT INTO $tbl (user_id, slug, name, description, location, color, api_key_hash, api_key_hint, api_key_enc, interval_sec, temp_offset, hum_offset, is_active, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
-                ->execute([$uid, $d['slug'], $d['name'], $d['description'] ?: null, $d['location'] ?: null, $d['color'], $hash, $hint, $enc,
-                    $d['interval'], $d['temp_offset'], $d['hum_offset'], $d['is_active'], now()]);
+            db()->prepare("INSERT INTO $tbl (user_id, slug, name, description, location, placement, color, api_key_hash, api_key_hint, api_key_enc, interval_sec, temp_offset, hum_offset, is_active, alerts_enabled, t_min, t_max, h_min, h_max, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+                ->execute([$uid, $d['slug'], $d['name'], $d['description'] ?: null, $d['location'] ?: null, $d['placement'], $d['color'], $hash, $hint, $enc,
+                    $d['interval'], $d['temp_offset'], $d['hum_offset'], $d['is_active'], $d['alerts_enabled'], $d['t_min'], $d['t_max'], $d['h_min'], $d['h_max'], now()]);
             sess_set('newkey', ['id' => (int)db()->lastInsertId(), 'key' => $key]);
             flash('success', 'Zariadenie „' . $d['name'] . '“ bolo pridané.');
         }
@@ -78,9 +94,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($err) {
             foreach ($err as $er) flash('danger', $er);
         } else {
-            db()->prepare("UPDATE $tbl SET slug = ?, name = ?, description = ?, location = ?, color = ?, interval_sec = ?, temp_offset = ?, hum_offset = ?, is_active = ? WHERE id = ? AND user_id = ?")
-                ->execute([$d['slug'], $d['name'], $d['description'] ?: null, $d['location'] ?: null, $d['color'], $d['interval'],
-                    $d['temp_offset'], $d['hum_offset'], $d['is_active'], $id, $uid]);
+            db()->prepare("UPDATE $tbl SET slug = ?, name = ?, description = ?, location = ?, placement = ?, color = ?, interval_sec = ?, temp_offset = ?, hum_offset = ?, is_active = ?,
+                alerts_enabled = ?, t_min = ?, t_max = ?, h_min = ?, h_max = ? WHERE id = ? AND user_id = ?")
+                ->execute([$d['slug'], $d['name'], $d['description'] ?: null, $d['location'] ?: null, $d['placement'], $d['color'], $d['interval'],
+                    $d['temp_offset'], $d['hum_offset'], $d['is_active'], $d['alerts_enabled'], $d['t_min'], $d['t_max'], $d['h_min'], $d['h_max'], $id, $uid]);
+            if ($d['placement'] !== ($dev['placement'] ?? '') || !$d['alerts_enabled']) {
+                // zmena umiestnenia → staré hlásenia už neplatia
+                db()->prepare('UPDATE ' . t('alerts') . " SET resolved_at = ? WHERE device_id = ? AND resolved_at IS NULL AND code <> 'offline'")->execute([now(), $id]);
+            }
             flash('success', 'Zmeny boli uložené.' . ($d['slug'] !== $dev['slug'] ? ' Nezabudni zmeniť DEVICE_NAME aj v kóde ESP32.' : ''));
         }
     } elseif ($action === 'regen' && user_device($uid, $id)) {
@@ -90,6 +111,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         flash('warning', 'Bol vygenerovaný nový API kľúč. Starý kľúč prestal platiť.');
     } elseif ($action === 'delete' && ($dev = user_device($uid, $id))) {
         db()->prepare("DELETE FROM $tbl WHERE id = ? AND user_id = ?")->execute([$id, $uid]);
+        db()->prepare('DELETE FROM ' . t('alerts') . ' WHERE device_id = ?')->execute([$id]);
         flash('success', 'Zariadenie „' . $dev['name'] . '“ a jeho merania boli zmazané.');
     } elseif ($action === 'clear' && ($dev = user_device($uid, $id))) {
         db()->prepare('DELETE FROM ' . t('readings') . ' WHERE device_id = ?')->execute([$id]);
@@ -153,7 +175,8 @@ require __DIR__ . '/includes/header.php';
   <div class="col-12 col-lg-6" data-id="<?= (int)$d['id'] ?>">
     <article class="manage-card glass" style="--dev-color: <?= e($d['color']) ?>">
       <div class="d-flex align-items-start gap-3">
-        <div class="dev-avatar"><i class="bi bi-cpu"></i></div>
+        <?php $pl = device_profile($d); ?>
+        <div class="dev-avatar" title="<?= e($pl['name']) ?>"><span class="dev-emoji"><?= $pl['emoji'] ?></span></div>
         <div class="flex-grow-1 min-w-0">
           <div class="d-flex align-items-center gap-2 flex-wrap">
             <h2 class="h5 fw-bold mb-0 text-truncate"><?= e($d['name']) ?></h2>
@@ -163,6 +186,7 @@ require __DIR__ . '/includes/header.php';
               <span class="status-badge <?= $on ? 'online' : 'offline' ?>"><?= $on ? 'Online' : 'Offline' ?></span>
             <?php endif; ?>
           </div>
+          <div class="place-line mt-1"><span class="place-badge g-<?= e($pl['group']) ?>"><?= e(placement_groups()[$pl['group']]) ?></span> <?= e($pl['name']) ?></div>
           <div class="small text-secondary mt-1">
             <code class="slug">@<?= e($d['slug']) ?></code>
             <?php if ($d['location']): ?> · <i class="bi bi-geo-alt"></i> <?= e($d['location']) ?><?php endif; ?>
@@ -174,10 +198,12 @@ require __DIR__ . '/includes/header.php';
         <div><span>Interval</span><b><?= e(format_interval((int)$d['interval_sec'])) ?></b></div>
         <div><span>Posledné</span><b><?= $d['last_temperature'] !== null ? fmt_num($d['last_temperature']) . '° · ' . fmt_num($d['last_humidity'], 0) . '%' : '–' ?></b></div>
         <div><span>Videné</span><b><?= e(time_ago($d['last_seen_at'])) ?></b></div>
-        <div><span>Meraní</span><b><?= number_format($counts[(int)$d['id']] ?? 0, 0, ',', ' ') ?></b></div>
+        <div><span>Norma</span><b><?= e(range_text($pl)) ?></b></div>
       </div>
       <div class="small text-secondary d-flex flex-wrap gap-3">
         <span><i class="bi bi-key"></i> kľúč …<?= e($d['api_key_hint']) ?></span>
+        <span><i class="bi bi-database"></i> <?= number_format($counts[(int)$d['id']] ?? 0, 0, ',', ' ') ?> meraní</span>
+        <span><i class="bi bi-bell<?= $pl['alerts'] ? '' : '-slash' ?>"></i> hlásenia <?= $pl['alerts'] ? 'zapnuté' : 'vypnuté' ?></span>
         <?php if ($d['last_rssi'] !== null): ?><span><i class="bi bi-wifi"></i> <?= (int)$d['last_rssi'] ?> dBm</span><?php endif; ?>
         <?php if ((float)$d['temp_offset'] != 0 || (float)$d['hum_offset'] != 0): ?><span><i class="bi bi-sliders"></i> korekcia <?= fmt_num($d['temp_offset']) ?>° / <?= fmt_num($d['hum_offset']) ?>%</span><?php endif; ?>
       </div>
@@ -189,6 +215,8 @@ require __DIR__ . '/includes/header.php';
             'id' => (int)$d['id'], 'name' => $d['name'], 'slug' => $d['slug'], 'description' => (string)$d['description'],
             'location' => (string)$d['location'], 'interval' => (int)$d['interval_sec'], 'temp_offset' => (float)$d['temp_offset'],
             'hum_offset' => (float)$d['hum_offset'], 'is_active' => (bool)$d['is_active'], 'color' => $d['color'],
+            'placement' => $d['placement'] ?? PLACEMENT_DEFAULT, 'alerts_enabled' => (int)($d['alerts_enabled'] ?? 1) === 1,
+            't_min' => $d['t_min'] ?? null, 't_max' => $d['t_max'] ?? null, 'h_min' => $d['h_min'] ?? null, 'h_max' => $d['h_max'] ?? null,
         ], JSON_UNESCAPED_UNICODE)) ?>'><i class="bi bi-pencil me-1"></i> Upraviť</button>
         <a class="btn btn-sm btn-ghost" href="<?= e(url('history.php?d[]=' . $d['id'])) ?>"><i class="bi bi-graph-up me-1"></i> História</a>
         <button class="btn btn-sm btn-ghost" type="button" data-confirm="clear" data-id="<?= (int)$d['id'] ?>" data-name="<?= e($d['name']) ?>"><i class="bi bi-eraser me-1"></i> Vymazať merania</button>
@@ -201,6 +229,10 @@ require __DIR__ . '/includes/header.php';
 <?php endif; ?>
 
 <!-- Pridať / upraviť zariadenie -->
+<script type="application/json" id="placementsData"><?= json_encode(array_map(fn($p) => [
+    'name' => $p['name'], 'emoji' => $p['emoji'], 'group' => placement_groups()[$p['group']], 't' => $p['t'], 'h' => $p['h'],
+    'interval' => $p['interval'], 'note' => $p['note'], 'persist' => $p['persist'], 'sun' => $p['sun'], 'frost' => $p['frost'], 'mold' => $p['mold'],
+], placements()), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?></script>
 <div class="modal fade" id="deviceModal" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down">
     <form class="modal-content glass-modal" method="post" id="deviceForm">
@@ -225,8 +257,22 @@ require __DIR__ . '/includes/header.php';
           <div class="form-text">Týmto menom sa ESP32 hlási na API (DEVICE_NAME). Vytvorí sa automaticky z názvu.</div>
         </div>
         <div class="mb-3">
-          <label class="form-label" for="fLocation">Umiestnenie</label>
-          <input class="form-control" id="fLocation" name="location" maxlength="80" placeholder="napr. Prízemie, pri okne">
+          <label class="form-label" for="fPlacement">Kde je senzor umiestnený</label>
+          <select class="form-select form-select-lg" id="fPlacement" name="placement">
+            <?php foreach (placement_groups() as $g => $gname): ?>
+              <optgroup label="<?= e($gname) ?>">
+                <?php foreach (placements() as $k => $p): if ($p['group'] !== $g) continue; ?>
+                  <option value="<?= e($k) ?>"><?= $p['emoji'] ?> <?= e($p['name']) ?></option>
+                <?php endforeach; ?>
+              </optgroup>
+            <?php endforeach; ?>
+          </select>
+          <div class="place-hint mt-2" id="placeHint"></div>
+        </div>
+        <div class="mb-3">
+          <label class="form-label" for="fLocation">Adresa / presné miesto</label>
+          <input class="form-control" id="fLocation" name="location" maxlength="80" placeholder="napr. Hlavná 12, Imeľ – prízemie pri okne">
+          <div class="form-text">Zobrazí sa vo widgetoch a pri zdieľaní.</div>
         </div>
         <div class="mb-3">
           <label class="form-label" for="fDesc">Popis</label>
@@ -260,6 +306,20 @@ require __DIR__ . '/includes/header.php';
             <?php endforeach; ?>
           </div>
         </div>
+        <details class="mb-3" id="limitsBox">
+          <summary class="fw-semibold">Hlásenia a vlastné limity</summary>
+          <div class="form-check form-switch mt-2">
+            <input class="form-check-input" type="checkbox" role="switch" id="fAlerts" name="alerts_enabled" checked>
+            <label class="form-check-label" for="fAlerts">Vytvárať hlásenia pre toto zariadenie</label>
+          </div>
+          <div class="form-text mb-2">Prázdne pole = použije sa norma podľa umiestnenia (sivý text).</div>
+          <div class="row g-2">
+            <div class="col-6 col-sm-3"><label class="form-label small" for="fTmin">Teplota min</label><input class="form-control" type="number" step="0.1" name="t_min" id="fTmin"></div>
+            <div class="col-6 col-sm-3"><label class="form-label small" for="fTmax">Teplota max</label><input class="form-control" type="number" step="0.1" name="t_max" id="fTmax"></div>
+            <div class="col-6 col-sm-3"><label class="form-label small" for="fHmin">Vlhkosť min</label><input class="form-control" type="number" step="1" name="h_min" id="fHmin"></div>
+            <div class="col-6 col-sm-3"><label class="form-label small" for="fHmax">Vlhkosť max</label><input class="form-control" type="number" step="1" name="h_max" id="fHmax"></div>
+          </div>
+        </details>
         <details class="mb-3">
           <summary class="fw-semibold">Pokročilé – korekcia senzora</summary>
           <div class="row g-2 mt-1">

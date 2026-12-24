@@ -28,8 +28,8 @@
   function card(d) {
     return `<div class="col-12 col-md-6 col-xl-4"><article class="device-card glass" style="--dev-color:#6366f1">
       <header class="d-flex justify-content-between align-items-start gap-2">
-        <div class="min-w-0"><h2 class="device-name text-truncate">${esc(d.name)}</h2>
-          ${d.location ? `<div class="dev-sub text-truncate"><i class="bi bi-geo-alt"></i> ${esc(d.location)}</div>` : ''}</div>
+        <div class="min-w-0"><h2 class="device-name text-truncate">${esc((d.placement ? d.placement.emoji + ' ' : '') + d.name)}</h2>
+          <div class="dev-sub text-truncate">${esc([d.placement ? d.placement.name : '', d.location].filter(Boolean).join(' · '))}</div></div>
         <span class="status-badge ${d.online ? 'online' : 'offline'}">${d.online ? 'Online' : 'Offline'}</span>
       </header>
       <div class="readings">
@@ -42,11 +42,12 @@
       <div class="dev-facts">
         <div><span>Dnes</span><b>${d.today ? num(d.today.tmin) + '–' + num(d.today.tmax) + ' °C' : '–'}</b></div>
         <div><span>Oproti včera</span><b>${d.vs_yesterday_t === null ? '–' : (d.vs_yesterday_t > 0 ? '+' : '') + num(d.vs_yesterday_t) + ' °C'}</b></div>
-        <div><span>Pocitovo</span><b>${num(d.feels_like)} °C</b></div>
+        <div><span>Pocitovo</span><b>${d.feels_like === null ? '–' : num(d.feels_like) + ' °C'}</b></div>
         <div><span>Rosný bod</span><b>${num(d.dew_point)} °C</b></div>
       </div>
       ${d.tip ? `<div class="dev-tip">${esc(d.tip.icon + ' ' + d.tip.text)}</div>` : ''}
-      <div class="device-foot"><span class="chip">${esc(d.comfort || '–')}</span><span><i class="bi bi-clock"></i> ${esc(d.last_seen_h)}</span></div>
+      ${d.sun_warning ? '<div class="sun-note"><i class="bi bi-sun"></i> Senzor je na slnku – cez deň ukazuje viac</div>' : ''}
+      <div class="device-foot"><span class="chip state-${esc(d.comfort_state || 'ok')}">${esc(d.comfort || '–')}</span><span><i class="bi bi-clock"></i> ${esc(d.last_seen_h)}</span></div>
     </article></div>`;
   }
 
@@ -56,7 +57,9 @@
       const j = await api('action=latest');
       if (!j.ok) { grid.innerHTML = `<div class="col-12"><div class="alert alert-warning">${esc(j.error)}</div></div>`; return; }
       devs = j.devices;
-      grid.innerHTML = devs.map(card).join('') || '<div class="col-12 text-secondary">Žiadne zariadenia.</div>';
+      const al = (j.alerts || []).map((a) => `<div class="col-12"><div class="alert-item lvl-${esc(a.level)}"><i class="bi ${esc(a.icon)}"></i>
+        <div><div class="fw-semibold">${esc(a.device)} – ${esc(a.title)}</div><div class="small">${esc(a.message)}</div></div></div></div>`).join('');
+      grid.innerHTML = al + (devs.map(card).join('') || '<div class="col-12 text-secondary">Žiadne zariadenia.</div>');
       devs.forEach((d) => d.spark && Charts.spark(grid.querySelector(`[data-spark="${d.id}"]`), d.spark.t, '#f97316'));
       document.getElementById('lastRefresh').textContent = 'aktualizované ' + new Date().toLocaleTimeString('sk-SK', { hour: '2-digit', minute: '2-digit' });
       document.getElementById('liveDot').classList.remove('error');

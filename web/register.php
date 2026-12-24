@@ -10,7 +10,7 @@ if (current_user()) {
 
 $errors = [];
 $data = ['username' => '', 'email' => ''];
-$allowed = (bool)cfg('allow_register');
+$allowed = (bool)registration_open();
 
 if ($allowed && $_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_verify();
@@ -50,6 +50,10 @@ if ($allowed && $_SERVER['REQUEST_METHOD'] === 'POST') {
             db()->prepare('INSERT INTO ' . t('users') . ' (username, email, password_hash, created_at) VALUES (?, ?, ?, ?)')
                 ->execute([$data['username'], $data['email'], password_hash($pass, PASSWORD_DEFAULT), now()]);
             $uid = (int)db()->lastInsertId();
+            // prvý používateľ v aplikácii sa stáva administrátorom
+            if (!(int)db()->query('SELECT COUNT(*) FROM ' . t('users') . ' WHERE is_admin = 1')->fetchColumn()) {
+                db()->prepare('UPDATE ' . t('users') . ' SET is_admin = 1 WHERE id = ?')->execute([$uid]);
+            }
             login_user($uid);
             flash('success', 'Účet je vytvorený. Vitaj!');
             redirect('settings.php?welcome=1');
