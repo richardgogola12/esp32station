@@ -19,7 +19,7 @@
   </LinearLayout>
   <LinearLayout android:id="@+id/rowPlace" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:layout_marginTop="4dp">
     <ImageView android:layout_width="13dp" android:layout_height="13dp" android:src="@drawable/ic_place" android:tint="#FFA5B4FC" android:importantForAccessibility="no" android:layout_marginEnd="5dp" />
-    <ViewFlipper android:id="@+id/tPlace" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:flipInterval="3200" android:autoStart="true" android:inAnimation="@anim/flip_in" android:outAnimation="@anim/flip_out" android:measureAllChildren="true" />
+    <ViewFlipper android:id="@+id/tPlace" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:flipInterval="6000" android:autoStart="true" android:inAnimation="@anim/marquee_in" android:outAnimation="@anim/marquee_out" android:measureAllChildren="true" />
   </LinearLayout>
   <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp">
     <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical" android:background="@drawable/bg_tile_temp" android:padding="10dp">
@@ -93,9 +93,9 @@
       <TextView android:id="@+id/tAbs" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#FFFFFFFF" android:textSize="12sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:layout_marginTop="3dp" android:text="–" />
     </LinearLayout>
   </LinearLayout>
-  <ViewFlipper android:id="@+id/tTip" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:background="@drawable/bg_tile" android:paddingStart="10dp" android:paddingEnd="10dp" android:paddingTop="6dp" android:paddingBottom="6dp" android:visibility="gone" android:flipInterval="3200" android:autoStart="true" android:inAnimation="@anim/flip_in" android:outAnimation="@anim/flip_out" android:measureAllChildren="true" />
+  <ViewFlipper android:id="@+id/tTip" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:background="@drawable/bg_tile" android:paddingStart="10dp" android:paddingEnd="10dp" android:paddingTop="6dp" android:paddingBottom="6dp" android:visibility="gone" android:flipInterval="6000" android:autoStart="true" android:inAnimation="@anim/marquee_in" android:outAnimation="@anim/marquee_out" android:measureAllChildren="true" />
   <LinearLayout android:id="@+id/rowUpdated" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:layout_marginTop="6dp">
     <ImageView android:layout_width="11dp" android:layout_height="11dp" android:src="@drawable/ic_sync" android:tint="#88FFFFFF" android:importantForAccessibility="no" android:layout_marginEnd="4dp" />
-    <ViewFlipper android:id="@+id/tUpdatedAt" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:flipInterval="3200" android:autoStart="true" android:inAnimation="@anim/flip_in" android:outAnimation="@anim/flip_out" android:measureAllChildren="true" />
+    <ViewFlipper android:id="@+id/tUpdatedAt" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:flipInterval="6000" android:autoStart="true" android:inAnimation="@anim/marquee_in" android:outAnimation="@anim/marquee_out" android:measureAllChildren="true" />
   </LinearLayout>
 </LinearLayout>

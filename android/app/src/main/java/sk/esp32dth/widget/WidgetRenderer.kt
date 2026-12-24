@@ -194,47 +194,43 @@ object WidgetRenderer {
     }
 
     /**
-     * Text do ViewFlippera: ak sa nezmestí na jeden riadok, rozdelí sa na časti, ktoré sa
-     * automaticky striedajú (posun hore každé ~3 s). Funguje v každom launcheri, aj keď appka nebeží.
+     * Text v riadku widgetu. Ak sa zmestí, je to obyčajný statický text.
+     * Ak sa naozaj nezmestí, beží vodorovne ako <marquee> v HTML: text sa vykreslí ako pás,
+     * rozdelí na úseky presne na šírku riadku a ViewFlipper ich plynulo posúva doľava
+     * (lineárna animácia rovnako dlhá ako interval) – funguje v každom launcheri aj bez bežiacej appky.
      */
     private fun setFlip(ctx: Context, rv: RemoteViews, viewId: Int, text: String, availDp: Float, sp: Float, color: Int) {
         rv.removeAllViews(viewId)
-        val paint = android.graphics.Paint().apply { textSize = sp * ctx.resources.displayMetrics.scaledDensity }
-        val maxPx = (availDp * ctx.resources.displayMetrics.density * 0.94f).coerceAtLeast(40f)
-        val chunks = splitToWidth(text, paint, maxPx).take(8)
-        for (c in chunks.ifEmpty { listOf("") }) {
+        val dm = ctx.resources.displayMetrics
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, sp, dm)
+            this.color = color
+        }
+        val widthPx = (availDp * dm.density).toInt().coerceIn(60, 1600)
+        val textW = paint.measureText(text)
+
+        if (text.isEmpty() || textW <= widthPx) {
             val item = RemoteViews(ctx.packageName, R.layout.flip_item)
-            item.setTextViewText(R.id.flipText, c)
+            item.setTextViewText(R.id.flipText, text)
             item.setTextViewTextSize(R.id.flipText, android.util.TypedValue.COMPLEX_UNIT_SP, sp)
             item.setTextColor(R.id.flipText, color)
             rv.addView(viewId, item)
+            return
         }
-    }
 
-    private fun splitToWidth(text: String, paint: android.graphics.Paint, maxPx: Float): List<String> {
-        if (paint.measureText(text) <= maxPx) return listOf(text)
-        val out = mutableListOf<String>()
-        var line = StringBuilder()
-        for (word in text.split(' ')) {
-            val candidate = if (line.isEmpty()) word else "$line $word"
-            if (paint.measureText(candidate) <= maxPx) {
-                line = StringBuilder(candidate)
-                continue
-            }
-            if (line.isNotEmpty()) out += line.toString()
-            // príliš dlhé slovo – rozdeľ po znakoch
-            var w = word
-            while (paint.measureText(w) > maxPx && w.length > 1) {
-                var n = w.length
-                while (n > 1 && paint.measureText(w, 0, n) > maxPx) n--
-                out += w.substring(0, n)
-                w = w.substring(n)
-            }
-            line = StringBuilder(w)
+        // pás: text + medzera, zarovnaný na násobok šírky riadku (zvyšok = krátka pauza pred ďalším kolom)
+        val fm = paint.fontMetrics
+        val h = kotlin.math.ceil(fm.descent - fm.ascent + 2 * dm.density).toInt()
+        val gap = 40 * dm.density
+        val pages = kotlin.math.ceil((textW + gap) / widthPx).toInt().coerceIn(2, 8)
+        val baseline = -fm.ascent + dm.density
+        for (i in 0 until pages) {
+            val bmp = android.graphics.Bitmap.createBitmap(widthPx, h, android.graphics.Bitmap.Config.ARGB_8888)
+            android.graphics.Canvas(bmp).drawText(text, -i * widthPx.toFloat(), baseline, paint)
+            val item = RemoteViews(ctx.packageName, R.layout.flip_image)
+            item.setImageViewBitmap(R.id.flipImage, bmp)
+            rv.addView(viewId, item)
         }
-        if (line.isNotEmpty()) out += line.toString()
-        // pokračovanie označ „…“, aby bolo jasné, že text ide ďalej
-        return out.mapIndexed { i, l -> if (i < out.size - 1 && paint.measureText("$l …") <= maxPx) "$l …" else l }
     }
 
     private fun clock(rv: RemoteViews, flags: Int) {
