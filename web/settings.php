@@ -13,10 +13,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = (string)($_POST['action'] ?? '');
 
     if ($action === 'widget') {
-        $min = (int)($_POST['widget_refresh_min'] ?? 15);
+        $sel = (string)($_POST['widget_refresh_min'] ?? '15');
+        if ($sel === 'custom') {
+            $val = (float)str_replace(',', '.', (string)($_POST['custom_value'] ?? '15'));
+            $min = (int)round($val * (($_POST['custom_unit'] ?? 'min') === 'h' ? 60 : 1));
+        } else {
+            $min = (int)$sel;
+        }
         $min = max(1, min(1440, $min));
         db()->prepare("UPDATE $ut SET widget_refresh_min = ? WHERE id = ?")->execute([$min, $uid]);
-        flash('success', 'Interval obnovy widgetov je ' . $min . ' min. Widgety si ho prevezmú pri najbližšej aktualizácii.');
+        flash('success', 'Interval obnovy widgetov je ' . format_interval($min * 60) . '. Widgety si ho prevezmú pri najbližšej aktualizácii.');
     } elseif ($action === 'widget_token') {
         $token = bin2hex(random_bytes(20));
         db()->prepare("UPDATE $ut SET widget_token_hash = ?, widget_token_hint = ?, widget_token_enc = ? WHERE id = ?")
@@ -74,10 +80,7 @@ $intentUrl = $newToken
 
 $refreshOptions = [1 => '1 minúta', 2 => '2 minúty', 5 => '5 minút', 10 => '10 minút', 15 => '15 minút', 30 => '30 minút', 60 => '1 hodina', 180 => '3 hodiny', 360 => '6 hodín'];
 $curRefresh = (int)$u['widget_refresh_min'];
-if (!isset($refreshOptions[$curRefresh])) {
-    $refreshOptions[$curRefresh] = $curRefresh . ' min';
-    ksort($refreshOptions);
-}
+$isCustom = !isset($refreshOptions[$curRefresh]);
 
 $pageTitle = 'Nastavenia';
 $activeNav = 'settings';
@@ -169,11 +172,22 @@ require __DIR__ . '/includes/header.php';
         <div class="input-group">
           <select class="form-select" id="wr" name="widget_refresh_min">
             <?php foreach ($refreshOptions as $m => $label): ?>
-              <option value="<?= $m ?>" <?= $m === $curRefresh ? 'selected' : '' ?>><?= e($label) ?></option>
+              <option value="<?= $m ?>" <?= !$isCustom && $m === $curRefresh ? 'selected' : '' ?>><?= e($label) ?></option>
             <?php endforeach; ?>
+            <option value="custom" <?= $isCustom ? 'selected' : '' ?>>Vlastný interval…</option>
           </select>
           <button class="btn btn-primary" type="submit">Uložiť</button>
         </div>
+        <div class="input-group mt-2 <?= $isCustom ? '' : 'd-none' ?>" id="wrCustom">
+          <span class="input-group-text">Každých</span>
+          <input class="form-control" type="number" name="custom_value" min="1" max="1440" step="1"
+                 value="<?= $isCustom ? ($curRefresh % 60 === 0 && $curRefresh >= 60 ? $curRefresh / 60 : $curRefresh) : 20 ?>">
+          <select class="form-select" name="custom_unit" style="max-width: 8rem">
+            <option value="min" <?= !($isCustom && $curRefresh % 60 === 0 && $curRefresh >= 60) ? 'selected' : '' ?>>minút</option>
+            <option value="h" <?= $isCustom && $curRefresh % 60 === 0 && $curRefresh >= 60 ? 'selected' : '' ?>>hodín</option>
+          </select>
+        </div>
+        <div class="form-text">Aktuálne: každých <b><?= e(format_interval($curRefresh * 60)) ?></b>. Povolené 1 minúta až 24 hodín.</div>
         <div class="form-text">Android môže pri šetrení batérie aktualizácie mierne oneskoriť.</div>
       </form>
 

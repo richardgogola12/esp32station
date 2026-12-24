@@ -47,3 +47,13 @@
     if (r.ok) { b.closest('li').remove(); App.toast('Odstránené'); } else App.toast(r.error || 'Chyba', 'danger');
   });
 })();
+
+// Vlastný interval obnovy widgetov
+(function () {
+  const sel = document.getElementById('wr'), box = document.getElementById('wrCustom');
+  if (!sel || !box) return;
+  sel.addEventListener('change', () => {
+    box.classList.toggle('d-none', sel.value !== 'custom');
+    if (sel.value === 'custom') box.querySelector('input').focus();
+  });
+})();
