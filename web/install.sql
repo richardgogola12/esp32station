@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS `esp32dth_users` (
   `widget_token_hint`  VARCHAR(8)   NULL DEFAULT NULL,
   `widget_token_enc`   VARCHAR(255) NULL DEFAULT NULL,
   `widget_refresh_min` SMALLINT UNSIGNED NOT NULL DEFAULT 15,
+  `widget_refresh_sec` INT UNSIGNED NULL DEFAULT NULL,
   `created_at`         DATETIME     NOT NULL,
   `last_login_at`      DATETIME     NULL DEFAULT NULL,
   `is_admin`           TINYINT(1)   NOT NULL DEFAULT 0,

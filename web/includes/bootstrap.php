@@ -314,7 +314,7 @@ function current_user(): ?array
     if ($id <= 0) {
         return $cache = null;
     }
-    $st = db()->prepare('SELECT id, username, email, widget_refresh_min, widget_token_hint, created_at, last_login_at, is_admin, is_blocked FROM ' . t('users') . ' WHERE id = ?');
+    $st = db()->prepare('SELECT id, username, email, widget_refresh_min, widget_refresh_sec, widget_token_hint, created_at, last_login_at, is_admin, is_blocked FROM ' . t('users') . ' WHERE id = ?');
     $st->execute([$id]);
     $u = $st->fetch();
     if (!$u || (int)$u['is_blocked'] === 1) {
@@ -498,7 +498,7 @@ function decrypt_secret(?string $enc): ?string
 }
 
 /** Doplní chýbajúce stĺpce pri aktualizácii aplikácie (bez ručného zásahu do DB). */
-const SCHEMA_VERSION = 3;
+const SCHEMA_VERSION = 4;
 
 /**
  * Doplní chýbajúce tabuľky a stĺpce pri aktualizácii aplikácie (bez ručného zásahu do DB).
@@ -538,6 +538,7 @@ function ensure_schema(bool $force = false): void
                 'widget_token_enc' => "VARCHAR(255) NULL DEFAULT NULL AFTER `widget_token_hint`",
                 'is_admin'         => "TINYINT(1) NOT NULL DEFAULT 0",
                 'is_blocked'       => "TINYINT(1) NOT NULL DEFAULT 0",
+                'widget_refresh_sec' => "INT UNSIGNED NULL DEFAULT NULL",
             ],
         ];
         foreach ($addCols as $tbl => $cols) {
@@ -664,4 +665,11 @@ function share_devices(array $sh): array
 function registration_open(): bool
 {
     return (bool)cfg('allow_register') && !is_file(APP_ROOT . '/storage/register.off');
+}
+
+/** Interval obnovy widgetov v sekundách (nový stĺpec má prednosť pred starým v minútach). */
+function widget_refresh_seconds(array $u): int
+{
+    $sec = (int)($u['widget_refresh_sec'] ?? 0);
+    return $sec > 0 ? $sec : max(1, (int)$u['widget_refresh_min']) * 60;
 }

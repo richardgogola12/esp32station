@@ -39,8 +39,10 @@ object Prefs {
         sp(c).edit().putString("error", msg).putInt("fails", fails(c) + 1).apply()
     }
 
-    fun refreshMinutes(c: Context): Int = sp(c).getInt("refresh_min", 15)
-    fun setRefreshMinutes(c: Context, m: Int) = sp(c).edit().putInt("refresh_min", m.coerceIn(1, 1440)).apply()
+    /** Interval obnovy z webu v sekundách (10 s – 24 h). */
+    fun refreshSeconds(c: Context): Int = sp(c).getInt("refresh_sec", sp(c).getInt("refresh_min", 15) * 60)
+    fun setRefreshSeconds(c: Context, s: Int) = sp(c).edit().putInt("refresh_sec", s.coerceIn(10, 86400)).apply()
+    fun refreshMs(c: Context): Long = refreshSeconds(c) * 1000L
 
     fun nextRunAt(c: Context): Long = sp(c).getLong("next_run", 0L)
     fun setNextRunAt(c: Context, t: Long) = sp(c).edit().putLong("next_run", t).apply()

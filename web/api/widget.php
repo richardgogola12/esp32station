@@ -26,7 +26,7 @@ if (!preg_match('/^[a-f0-9]{40}$/', $token)) {
 }
 
 try {
-    $st = db()->prepare('SELECT id, username, widget_refresh_min FROM ' . t('users') . ' WHERE widget_token_hash = ? AND is_blocked = 0 LIMIT 1');
+    $st = db()->prepare('SELECT id, username, widget_refresh_min, widget_refresh_sec FROM ' . t('users') . ' WHERE widget_token_hash = ? AND is_blocked = 0 LIMIT 1');
     $st->execute([hash('sha256', $token)]);
     $u = $st->fetch();
     if (!$u) {
@@ -75,7 +75,8 @@ try {
     json_out([
         'ok'              => true,
         'user'            => $u['username'],
-        'refresh_minutes' => max(1, (int)$u['widget_refresh_min']),
+        'refresh_minutes' => max(1, (int)ceil(widget_refresh_seconds($u) / 60)),   // pre staršie verzie aplikácie
+        'refresh_seconds' => widget_refresh_seconds($u),
         'server_time'     => now(),
         'dashboard_url'   => absolute_url('index.php'),
         'devices'         => $out,

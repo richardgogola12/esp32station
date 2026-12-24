@@ -13,16 +13,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = (string)($_POST['action'] ?? '');
 
     if ($action === 'widget') {
-        $sel = (string)($_POST['widget_refresh_min'] ?? '15');
+        $sel = (string)($_POST['widget_refresh'] ?? '900');
         if ($sel === 'custom') {
             $val = (float)str_replace(',', '.', (string)($_POST['custom_value'] ?? '15'));
-            $min = (int)round($val * (($_POST['custom_unit'] ?? 'min') === 'h' ? 60 : 1));
+            $mult = ['s' => 1, 'min' => 60, 'h' => 3600][(string)($_POST['custom_unit'] ?? 'min')] ?? 60;
+            $sec = (int)round($val * $mult);
         } else {
-            $min = (int)$sel;
+            $sec = (int)$sel;
         }
-        $min = max(1, min(1440, $min));
-        db()->prepare("UPDATE $ut SET widget_refresh_min = ? WHERE id = ?")->execute([$min, $uid]);
-        flash('success', 'Interval obnovy widgetov je ' . format_interval($min * 60) . '. Widgety si ho prevezmú pri najbližšej aktualizácii.');
+        $sec = max(10, min(86400, $sec));
+        db()->prepare("UPDATE $ut SET widget_refresh_sec = ?, widget_refresh_min = ? WHERE id = ?")
+            ->execute([$sec, max(1, min(1440, (int)ceil($sec / 60))), $uid]);
+        $min = $sec / 60;
+        flash('success', 'Interval obnovy widgetov je ' . format_interval($sec) . '. Widgety si ho prevezmú pri najbližšej aktualizácii.'
+            . ($sec < 60 ? ' Pod 1 minútu to telefón dodrží len keď ho používaš – v pokoji aktualizácie zriedi.' : ''));
     } elseif ($action === 'widget_token') {
         $token = bin2hex(random_bytes(20));
         db()->prepare("UPDATE $ut SET widget_token_hash = ?, widget_token_hint = ?, widget_token_enc = ? WHERE id = ?")
@@ -78,9 +82,12 @@ $intentUrl = $newToken
     ? 'intent://setup?server=' . rawurlencode($server) . '&token=' . $newToken . '#Intent;scheme=esp32dth;package=sk.esp32dth.widget;end'
     : null;
 
-$refreshOptions = [1 => '1 minúta', 2 => '2 minúty', 5 => '5 minút', 10 => '10 minút', 15 => '15 minút', 30 => '30 minút', 60 => '1 hodina', 180 => '3 hodiny', 360 => '6 hodín'];
-$curRefresh = (int)$u['widget_refresh_min'];
+$refreshOptions = [15 => '15 sekúnd', 30 => '30 sekúnd', 60 => '1 minúta', 120 => '2 minúty', 300 => '5 minút', 600 => '10 minút', 900 => '15 minút',
+    1800 => '30 minút', 3600 => '1 hodina', 10800 => '3 hodiny', 21600 => '6 hodín'];
+$curRefresh = widget_refresh_seconds($u);
 $isCustom = !isset($refreshOptions[$curRefresh]);
+$cuUnit = $curRefresh % 3600 === 0 ? 'h' : ($curRefresh % 60 === 0 ? 'min' : 's');
+$cuVal = $curRefresh / ['h' => 3600, 'min' => 60, 's' => 1][$cuUnit];
 
 $pageTitle = 'Nastavenia';
 $activeNav = 'settings';
@@ -170,7 +177,7 @@ require __DIR__ . '/includes/header.php';
         <input type="hidden" name="action" value="widget">
         <label class="form-label" for="wr">Ako často sa majú widgety aktualizovať</label>
         <div class="input-group">
-          <select class="form-select" id="wr" name="widget_refresh_min">
+          <select class="form-select" id="wr" name="widget_refresh">
             <?php foreach ($refreshOptions as $m => $label): ?>
               <option value="<?= $m ?>" <?= !$isCustom && $m === $curRefresh ? 'selected' : '' ?>><?= e($label) ?></option>
             <?php endforeach; ?>
@@ -180,14 +187,17 @@ require __DIR__ . '/includes/header.php';
         </div>
         <div class="input-group mt-2 <?= $isCustom ? '' : 'd-none' ?>" id="wrCustom">
           <span class="input-group-text">Každých</span>
-          <input class="form-control" type="number" name="custom_value" min="1" max="1440" step="1"
-                 value="<?= $isCustom ? ($curRefresh % 60 === 0 && $curRefresh >= 60 ? $curRefresh / 60 : $curRefresh) : 20 ?>">
+          <input class="form-control" type="number" name="custom_value" min="1" max="86400" step="1"
+                 value="<?= $isCustom ? (int)$cuVal : 20 ?>">
           <select class="form-select" name="custom_unit" style="max-width: 8rem">
-            <option value="min" <?= !($isCustom && $curRefresh % 60 === 0 && $curRefresh >= 60) ? 'selected' : '' ?>>minút</option>
-            <option value="h" <?= $isCustom && $curRefresh % 60 === 0 && $curRefresh >= 60 ? 'selected' : '' ?>>hodín</option>
+            <option value="s" <?= $isCustom && $cuUnit === 's' ? 'selected' : '' ?>>sekúnd</option>
+            <option value="min" <?= !$isCustom || $cuUnit === 'min' ? 'selected' : '' ?>>minút</option>
+            <option value="h" <?= $isCustom && $cuUnit === 'h' ? 'selected' : '' ?>>hodín</option>
           </select>
         </div>
-        <div class="form-text">Aktuálne: každých <b><?= e(format_interval($curRefresh * 60)) ?></b>. Povolené 1 minúta až 24 hodín.</div>
+        <div class="form-text">Aktuálne: každých <b><?= e(format_interval($curRefresh)) ?></b>. Povolené 10 sekúnd až 24 hodín.
+          Interval pod 1 minútu telefón dodrží, keď ho používaš; keď leží zamknutý, Android aktualizácie zriedi (šetrenie batérie).
+          Widget nemôže ukázať novšie dáta, ako posiela ESP32 – nastav aj interval merania zariadenia.</div>
         <div class="form-text">Android môže pri šetrení batérie aktualizácie mierne oneskoriť.</div>
       </form>
 

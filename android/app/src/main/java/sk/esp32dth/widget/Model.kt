@@ -34,7 +34,7 @@ class Dev(
 class AlertItem(val id: Int, val device: String, val emoji: String, val level: String, val title: String, val message: String, val sinceH: String)
 
 class Snapshot(
-    val refreshMinutes: Int,
+    val refreshSeconds: Int,
     val dashboardUrl: String,
     val devices: List<Dev>,
     val fetchedAt: Long,
@@ -95,7 +95,8 @@ class Snapshot(
                     a.optString("title"), a.optString("message"), a.optString("since_h"))
             }
             val v = o.optJSONObject("ventilation")
-            return Snapshot(o.optInt("refresh_minutes", 15), o.optString("dashboard_url"), devs, fetchedAt, alerts,
+            val refreshSec = o.optInt("refresh_seconds", 0).takeIf { it > 0 } ?: (o.optInt("refresh_minutes", 15) * 60)
+            return Snapshot(refreshSec, o.optString("dashboard_url"), devs, fetchedAt, alerts,
                 v?.optString("text")?.ifBlank { null }, v?.optString("state"))
         }
     }

@@ -267,7 +267,12 @@ class SettingsActivity : Activity() {
         val df = DateFormat.getTimeInstance(DateFormat.SHORT)
         val parts = mutableListOf<String>()
         if (Prefs.fetchedAt(this) > 0) parts += "Posledná aktualizácia: " + df.format(Date(Prefs.fetchedAt(this)))
-        parts += "Interval z webu: ${Prefs.refreshMinutes(this)} min"
+        val rs = Prefs.refreshSeconds(this)
+        parts += "Interval z webu: " + when {
+            rs % 3600 == 0 -> "${rs / 3600} h"
+            rs % 60 == 0 -> "${rs / 60} min"
+            else -> "$rs s"
+        }
         if (Prefs.nextRunAt(this) > System.currentTimeMillis()) parts += "Ďalšia: " + df.format(Date(Prefs.nextRunAt(this)))
         parts += "Widgetov na ploche: ${WidgetRenderer.allWidgetIds(this).size}"
         tSchedule.text = parts.joinToString("\n")
