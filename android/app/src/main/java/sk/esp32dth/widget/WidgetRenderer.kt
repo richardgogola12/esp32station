@@ -134,7 +134,7 @@ object WidgetRenderer {
         }
 
         rv.setViewVisibility(R.id.rowPlace, if (flags and Opt.PLACE != 0) View.VISIBLE else View.GONE)
-        setFlip(ctx, rv, R.id.tPlace, place(d), wDp - 28f - 20f, 11f, 0xDDFFFFFF.toInt())
+        setFlip(ctx, rv, R.id.tPlaceFlip, place(d), wDp - 28f - 20f, 11f, 0xDDFFFFFF.toInt())
         rv.setTextViewText(R.id.tTemp, Fmt.temp(d.temp, false))
         rv.setTextViewText(R.id.tHum, Fmt.hum(d.hum).replace(" %", "%").let { if (kind == 2) it.removeSuffix("%") else it })
 
@@ -151,7 +151,7 @@ object WidgetRenderer {
                 rv.setViewVisibility(R.id.tTip, if (ins) View.VISIBLE else View.GONE)
                 if (ins) {
                     val vs = if (hasAlert) "" else d.vsYesterdayT?.let { " · oproti včera ${Fmt.delta(it, "°")}" } ?: ""
-                    setFlip(ctx, rv, R.id.tTip, line + vs, wDp - 28f - 20f, 11f, 0xF2FFFFFF.toInt())
+                    setFlip(ctx, rv, R.id.tTipFlip, line + vs, wDp - 28f - 20f, 11f, 0xF2FFFFFF.toInt())
                     rv.setInt(R.id.tTip, "setBackgroundResource", if (hasAlert) R.drawable.bg_tile_alert else R.drawable.bg_tile)
                 }
                 val fixed = 150 + (if (ins) 28 else 0) + (if (flags and Opt.PLACE != 0) 18 else 0) + (if (flags and (Opt.TIME or Opt.DATE) != 0) 34 else 0) - 50
@@ -180,7 +180,7 @@ object WidgetRenderer {
                 rv.setTextViewText(R.id.tVsY, Fmt.delta(d.vsYesterdayT, "°C"))
                 rv.setTextViewText(R.id.tFeels, Fmt.temp(d.feelsLike) + "C")
                 rv.setTextViewText(R.id.tAbs, d.absHumidity?.let { String.format(sk, "%.1f g/m³", it) } ?: "–")
-                if (line != null) setFlip(ctx, rv, R.id.tTip, line, wDp - 28f - 20f, 11f, 0xF2FFFFFF.toInt())
+                if (line != null) setFlip(ctx, rv, R.id.tTipFlip, line, wDp - 28f - 20f, 11f, 0xF2FFFFFF.toInt())
                 rv.setTextColor(R.id.tComfort, when (d.comfortState) { "bad" -> 0xFFFCA5A5.toInt(); "warn" -> 0xFFFCD34D.toInt(); else -> 0xFFFFFFFF.toInt() })
                 val fixed = 205 + (if (extra) 52 else 0) + (if (ins) 80 else 0) + (if (flags and Opt.PLACE != 0) 18 else 0) +
                     (if (flags and (Opt.TIME or Opt.DATE) != 0) 40 else 0) - 40
@@ -194,60 +194,72 @@ object WidgetRenderer {
     }
 
     /**
-     * Text v riadku widgetu. Ak sa zmestí, je to obyčajný statický text.
-     * Ak sa naozaj nezmestí, beží vodorovne ako <marquee> v HTML: text sa vykreslí ako pás,
-     * rozdelí na úseky presne na šírku riadku a ViewFlipper ich plynulo posúva doľava
-     * (lineárna animácia rovnako dlhá ako interval) – funguje v každom launcheri aj bez bežiacej appky.
+     * Text v riadku widgetu (flipId = ViewFlipper vo vnútri orezávacieho rámu).
+     * Ak sa zmestí, je to obyčajný statický text. Ak sa naozaj nezmestí, beží ako <marquee>:
+     * text sa vykreslí ako nekonečný pás „text • text • …“, ViewFlipper sa roztiahne na 2× šírku riadku
+     * a každý jeho úsek (2× šírka) sa jedinou lineárnou animáciou posunie presne o šírku riadku.
+     * Nasledujúci úsek začína presne tam, kde predchádzajúci skončil → plynulý pohyb bez skokov a prekrývania.
+     * Nepotrebuje animáciu odchádzajúceho úseku (Nova a niektoré launchery ju nespúšťajú).
      */
-    private fun setFlip(ctx: Context, rv: RemoteViews, viewId: Int, text: String, availDp: Float, sp: Float, color: Int) {
-        rv.removeAllViews(viewId)
+    private fun setFlip(ctx: Context, rv: RemoteViews, flipId: Int, text: String, availDp: Float, sp: Float, color: Int) {
+        rv.removeAllViews(flipId)
         val dm = ctx.resources.displayMetrics
         val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
             textSize = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, sp, dm)
             this.color = color
         }
-        val widthPx = (availDp * dm.density).toInt().coerceIn(60, 1600)
+        val fitPx = (availDp * dm.density).toInt().coerceIn(60, 1400)
+        // pás radšej o kúsok širší ako odhad riadku – vtedy nikdy nevznikne prázdne miesto pri pravom okraji
+        val widthPx = (fitPx * 1.08f).toInt()
         val textW = paint.measureText(text)
 
-        if (text.isEmpty() || textW <= widthPx) {
+        if (text.isEmpty() || textW <= fitPx || android.os.Build.VERSION.SDK_INT < 31) {
             val item = RemoteViews(ctx.packageName, R.layout.flip_item)
             item.setTextViewText(R.id.flipText, text)
             item.setTextViewTextSize(R.id.flipText, android.util.TypedValue.COMPLEX_UNIT_SP, sp)
             item.setTextColor(R.id.flipText, color)
-            rv.addView(viewId, item)
+            rv.addView(flipId, item)
             return
         }
 
-        // Nekonečný pás „text · text · text…“ v rámci šírky riadku. Aby bol kruh plynulý (bez skoku),
-        // musí byť dĺžka pásu násobkom šírky riadku: zvolíme počet opakovaní textu tak, aby medzera
-        // medzi koncom a ďalším začiatkom bola čo najkratšia (min. ~32 dp).
+        // Dĺžka pásu musí byť násobkom šírky riadku – zvolíme počet opakovaní textu s najkratšou medzerou.
         val fm = paint.fontMetrics
         val h = kotlin.math.ceil(fm.descent - fm.ascent + 2 * dm.density).toInt()
         val minGap = 32 * dm.density
-        var best: Triple<Int, Int, Float>? = null           // (opakovania, stránky, medzera)
-        for (m in 1..4) {
+        var bestReps = 1
+        var bestPages = kotlin.math.ceil((textW + minGap) / widthPx).toInt()
+        var bestGap = bestPages * widthPx - textW
+        for (m in 2..4) {
             val pagesM = kotlin.math.ceil(m * (textW + minGap) / widthPx).toInt()
-            if (pagesM > 12) break
+            if (pagesM > 6) break
             val gapM = pagesM * widthPx / m.toFloat() - textW
-            if (best == null || gapM < best.third) best = Triple(m, pagesM, gapM)
+            if (gapM < bestGap) { bestReps = m; bestPages = pagesM; bestGap = gapM }
         }
-        val (reps, pages, gap) = best ?: Triple(1, kotlin.math.ceil((textW + minGap) / widthPx).toInt().coerceAtMost(12), minGap)
-        val period = textW + gap
+        val period = textW + bestGap
         val baseline = -fm.ascent + dm.density
         val sep = android.graphics.Paint(paint).apply { alpha = (paint.alpha * 0.45f).toInt() }
-        for (i in 0 until pages) {
-            val bmp = android.graphics.Bitmap.createBitmap(widthPx, h, android.graphics.Bitmap.Config.ARGB_8888)
+        val dotW = sep.measureText("•")
+
+        if (android.os.Build.VERSION.SDK_INT >= 31) {
+            rv.setViewLayoutWidth(flipId, 2f * widthPx, android.util.TypedValue.COMPLEX_UNIT_PX)
+        }
+        for (i in 0 until bestPages) {
+            // úsek i = pás od i·W po i·W + 2W (cyklicky)
+            val bmp = android.graphics.Bitmap.createBitmap(2 * widthPx, h, android.graphics.Bitmap.Config.ARGB_8888)
             val c = android.graphics.Canvas(bmp)
-            val x0 = -i * widthPx.toFloat()
-            for (k in -1..reps) {                              // kreslíme aj presahy na susedné stránky
-                val x = x0 + k * period
-                if (x > widthPx || x + period < 0) continue
+            val start = i * widthPx.toFloat()
+            // pás je periodický (perióda = text + medzera) a jeho dĺžka je násobkom periódy,
+            // takže stačí kresliť kópie textu na násobkoch periódy – prechod z konca na začiatok je plynulý
+            var k = kotlin.math.floor(start / period).toInt() - 1
+            while (k * period - start <= 2 * widthPx) {
+                val x = k * period - start
                 c.drawText(text, x, baseline, paint)
-                c.drawText("•", x + textW + (gap - sep.measureText("•")) / 2f, baseline, sep)
+                c.drawText("•", x + textW + (bestGap - dotW) / 2f, baseline, sep)
+                k++
             }
             val item = RemoteViews(ctx.packageName, R.layout.flip_image)
             item.setImageViewBitmap(R.id.flipImage, bmp)
-            rv.addView(viewId, item)
+            rv.addView(flipId, item)
         }
     }
 
@@ -269,7 +281,7 @@ object WidgetRenderer {
             // Kompakt: riadok zdieľa miesto s názvom zariadenia – obyčajný text
             rv.setTextViewText(R.id.tUpdatedAt, text)
         } else {
-            setFlip(ctx, rv, R.id.tUpdatedAt, text, wDp - 28f - 15f, 10f, 0x99FFFFFF.toInt())
+            setFlip(ctx, rv, R.id.tUpdatedAtFlip, text, wDp - 28f - 15f, 10f, 0x99FFFFFF.toInt())
         }
     }
 
@@ -280,6 +292,7 @@ object WidgetRenderer {
             arrayOf(R.id.row3, R.id.r3Dot, R.id.r3Name, R.id.r3Place, R.id.r3Spark, R.id.r3Temp, R.id.r3Hum),
             arrayOf(R.id.row4, R.id.r4Dot, R.id.r4Name, R.id.r4Place, R.id.r4Spark, R.id.r4Temp, R.id.r4Hum),
         )
+        val placeFlips = intArrayOf(R.id.r1PlaceFlip, R.id.r2PlaceFlip, R.id.r3PlaceFlip, R.id.r4PlaceFlip)
         val online = snap.devices.count { it.online }
         val nAlerts = snap.alerts.size
         rv.setTextViewText(R.id.tCount, if (nAlerts > 0) "⚠️ $nAlerts hlásení" else "$online / ${snap.devices.size} online")
@@ -298,7 +311,7 @@ object WidgetRenderer {
                 rv.setImageViewResource(ids[1], if (d.online) R.drawable.dot_online else R.drawable.dot_offline)
                 val alert = snap.alertFor(d)
                 rv.setTextViewText(ids[2], title(d) + if (alert != null) " ⚠️" else "")
-                setFlip(ctx, rv, ids[3], place(d), (wDp - 28f - 20f - 16f - 56f - 14f) * 1.2f / 2.2f - 13f, 10f, 0xAAFFFFFF.toInt())
+                setFlip(ctx, rv, placeFlips[i], place(d), (wDp - 28f - 20f - 16f - 56f - 14f) * 1.2f / 2.2f - 13f, 10f, 0xAAFFFFFF.toInt())
                 rv.setImageViewBitmap(ids[4], Bitmaps.spark(d.sparkT, Bitmaps.TEMP, sw, sh))
                 val arrow = when {
                     d.trendT == null || kotlin.math.abs(d.trendT) < 0.1 -> ""
@@ -317,7 +330,7 @@ object WidgetRenderer {
             rv.setTextViewText(R.id.tEmpty, msg)
         } else {
             rv.setTextViewText(R.id.tName, msg)
-            rv.removeAllViews(R.id.tPlace)
+            rv.removeAllViews(R.id.tPlaceFlip)
         }
     }
 

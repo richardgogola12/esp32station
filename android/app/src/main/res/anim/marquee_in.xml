@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Úsek pásu je 2× širší ako riadok; za jeden interval sa posunie presne o šírku riadku (50 %).
+     Ďalší úsek začína presne tam, kde predchádzajúci skončil → plynulý nekonečný pás bez skoku. -->
 <translate xmlns:android="http://schemas.android.com/apk/res/android"
     android:interpolator="@android:anim/linear_interpolator"
-    android:fromXDelta="100%" android:toXDelta="0" android:duration="6000" />
+    android:fromXDelta="0" android:toXDelta="-50%" android:duration="6000" android:fillAfter="true" />
