@@ -218,15 +218,33 @@ object WidgetRenderer {
             return
         }
 
-        // pás: text + medzera, zarovnaný na násobok šírky riadku (zvyšok = krátka pauza pred ďalším kolom)
+        // Nekonečný pás „text · text · text…“ v rámci šírky riadku. Aby bol kruh plynulý (bez skoku),
+        // musí byť dĺžka pásu násobkom šírky riadku: zvolíme počet opakovaní textu tak, aby medzera
+        // medzi koncom a ďalším začiatkom bola čo najkratšia (min. ~32 dp).
         val fm = paint.fontMetrics
         val h = kotlin.math.ceil(fm.descent - fm.ascent + 2 * dm.density).toInt()
-        val gap = 40 * dm.density
-        val pages = kotlin.math.ceil((textW + gap) / widthPx).toInt().coerceIn(2, 8)
+        val minGap = 32 * dm.density
+        var best: Triple<Int, Int, Float>? = null           // (opakovania, stránky, medzera)
+        for (m in 1..4) {
+            val pagesM = kotlin.math.ceil(m * (textW + minGap) / widthPx).toInt()
+            if (pagesM > 12) break
+            val gapM = pagesM * widthPx / m.toFloat() - textW
+            if (best == null || gapM < best.third) best = Triple(m, pagesM, gapM)
+        }
+        val (reps, pages, gap) = best ?: Triple(1, kotlin.math.ceil((textW + minGap) / widthPx).toInt().coerceAtMost(12), minGap)
+        val period = textW + gap
         val baseline = -fm.ascent + dm.density
+        val sep = android.graphics.Paint(paint).apply { alpha = (paint.alpha * 0.45f).toInt() }
         for (i in 0 until pages) {
             val bmp = android.graphics.Bitmap.createBitmap(widthPx, h, android.graphics.Bitmap.Config.ARGB_8888)
-            android.graphics.Canvas(bmp).drawText(text, -i * widthPx.toFloat(), baseline, paint)
+            val c = android.graphics.Canvas(bmp)
+            val x0 = -i * widthPx.toFloat()
+            for (k in -1..reps) {                              // kreslíme aj presahy na susedné stránky
+                val x = x0 + k * period
+                if (x > widthPx || x + period < 0) continue
+                c.drawText(text, x, baseline, paint)
+                c.drawText("•", x + textW + (gap - sep.measureText("•")) / 2f, baseline, sep)
+            }
             val item = RemoteViews(ctx.packageName, R.layout.flip_image)
             item.setImageViewBitmap(R.id.flipImage, bmp)
             rv.addView(viewId, item)
