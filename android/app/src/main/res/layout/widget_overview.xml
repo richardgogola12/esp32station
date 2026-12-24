@@ -19,10 +19,14 @@
   <LinearLayout android:id="@+id/row1" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:minHeight="42dp" android:layout_marginTop="6dp" android:background="@drawable/bg_tile" android:gravity="center_vertical" android:paddingStart="10dp" android:paddingEnd="10dp" android:visibility="gone">
     <ImageView android:id="@+id/r1Dot" android:layout_width="8dp" android:layout_height="8dp" android:src="@drawable/dot_offline" android:layout_marginEnd="8dp" />
     <LinearLayout android:layout_width="0dp" android:layout_weight="1.2" android:layout_height="wrap_content" android:orientation="vertical">
-      <TextView android:id="@+id/r1Name" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#FFFFFFFF" android:textSize="13sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" />
+      <TextView android:id="@+id/r1Name" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#FFFFFFFF" android:textSize="13sp" android:textStyle="bold" android:includeFontPadding="false" android:singleLine="true" android:ellipsize="marquee" android:marqueeRepeatLimit="marquee_forever" android:scrollHorizontally="true" android:focusable="true" android:focusableInTouchMode="true">
+    <requestFocus android:focusable="true" android:focusableInTouchMode="true" android:duplicateParentState="true" />
+  </TextView>
       <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:layout_marginTop="2dp">
         <ImageView android:layout_width="10dp" android:layout_height="10dp" android:src="@drawable/ic_place" android:tint="#FFA5B4FC" android:importantForAccessibility="no" android:layout_marginEnd="3dp" />
-        <TextView android:id="@+id/r1Place" android:layout_width="0dp" android:layout_height="wrap_content" android:textColor="#AAFFFFFF" android:textSize="10sp" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:layout_weight="1" />
+        <TextView android:id="@+id/r1Place" android:layout_width="0dp" android:layout_height="wrap_content" android:textColor="#AAFFFFFF" android:textSize="10sp" android:includeFontPadding="false" android:layout_weight="1" android:singleLine="true" android:ellipsize="marquee" android:marqueeRepeatLimit="marquee_forever" android:scrollHorizontally="true" android:focusable="true" android:focusableInTouchMode="true">
+    <requestFocus android:focusable="true" android:focusableInTouchMode="true" android:duplicateParentState="true" />
+  </TextView>
       </LinearLayout>
     </LinearLayout>
     <ImageView android:id="@+id/r1Spark" android:layout_width="0dp" android:layout_weight="1" android:layout_height="26dp" android:layout_marginStart="6dp" android:layout_marginEnd="8dp" android:scaleType="fitXY" />
@@ -37,10 +41,14 @@
   <LinearLayout android:id="@+id/row2" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:minHeight="42dp" android:layout_marginTop="6dp" android:background="@drawable/bg_tile" android:gravity="center_vertical" android:paddingStart="10dp" android:paddingEnd="10dp" android:visibility="gone">
     <ImageView android:id="@+id/r2Dot" android:layout_width="8dp" android:layout_height="8dp" android:src="@drawable/dot_offline" android:layout_marginEnd="8dp" />
     <LinearLayout android:layout_width="0dp" android:layout_weight="1.2" android:layout_height="wrap_content" android:orientation="vertical">
-      <TextView android:id="@+id/r2Name" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#FFFFFFFF" android:textSize="13sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" />
+      <TextView android:id="@+id/r2Name" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#FFFFFFFF" android:textSize="13sp" android:textStyle="bold" android:includeFontPadding="false" android:singleLine="true" android:ellipsize="marquee" android:marqueeRepeatLimit="marquee_forever" android:scrollHorizontally="true" android:focusable="true" android:focusableInTouchMode="true">
+    <requestFocus android:focusable="true" android:focusableInTouchMode="true" android:duplicateParentState="true" />
+  </TextView>
       <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:layout_marginTop="2dp">
         <ImageView android:layout_width="10dp" android:layout_height="10dp" android:src="@drawable/ic_place" android:tint="#FFA5B4FC" android:importantForAccessibility="no" android:layout_marginEnd="3dp" />
-        <TextView android:id="@+id/r2Place" android:layout_width="0dp" android:layout_height="wrap_content" android:textColor="#AAFFFFFF" android:textSize="10sp" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:layout_weight="1" />
+        <TextView android:id="@+id/r2Place" android:layout_width="0dp" android:layout_height="wrap_content" android:textColor="#AAFFFFFF" android:textSize="10sp" android:includeFontPadding="false" android:layout_weight="1" android:singleLine="true" android:ellipsize="marquee" android:marqueeRepeatLimit="marquee_forever" android:scrollHorizontally="true" android:focusable="true" android:focusableInTouchMode="true">
+    <requestFocus android:focusable="true" android:focusableInTouchMode="true" android:duplicateParentState="true" />
+  </TextView>
       </LinearLayout>
     </LinearLayout>
     <ImageView android:id="@+id/r2Spark" android:layout_width="0dp" android:layout_weight="1" android:layout_height="26dp" android:layout_marginStart="6dp" android:layout_marginEnd="8dp" android:scaleType="fitXY" />
@@ -55,10 +63,14 @@
   <LinearLayout android:id="@+id/row3" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:minHeight="42dp" android:layout_marginTop="6dp" android:background="@drawable/bg_tile" android:gravity="center_vertical" android:paddingStart="10dp" android:paddingEnd="10dp" android:visibility="gone">
     <ImageView android:id="@+id/r3Dot" android:layout_width="8dp" android:layout_height="8dp" android:src="@drawable/dot_offline" android:layout_marginEnd="8dp" />
     <LinearLayout android:layout_width="0dp" android:layout_weight="1.2" android:layout_height="wrap_content" android:orientation="vertical">
-      <TextView android:id="@+id/r3Name" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#FFFFFFFF" android:textSize="13sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" />
+      <TextView android:id="@+id/r3Name" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#FFFFFFFF" android:textSize="13sp" android:textStyle="bold" android:includeFontPadding="false" android:singleLine="true" android:ellipsize="marquee" android:marqueeRepeatLimit="marquee_forever" android:scrollHorizontally="true" android:focusable="true" android:focusableInTouchMode="true">
+    <requestFocus android:focusable="true" android:focusableInTouchMode="true" android:duplicateParentState="true" />
+  </TextView>
       <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:layout_marginTop="2dp">
         <ImageView android:layout_width="10dp" android:layout_height="10dp" android:src="@drawable/ic_place" android:tint="#FFA5B4FC" android:importantForAccessibility="no" android:layout_marginEnd="3dp" />
-        <TextView android:id="@+id/r3Place" android:layout_width="0dp" android:layout_height="wrap_content" android:textColor="#AAFFFFFF" android:textSize="10sp" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:layout_weight="1" />
+        <TextView android:id="@+id/r3Place" android:layout_width="0dp" android:layout_height="wrap_content" android:textColor="#AAFFFFFF" android:textSize="10sp" android:includeFontPadding="false" android:layout_weight="1" android:singleLine="true" android:ellipsize="marquee" android:marqueeRepeatLimit="marquee_forever" android:scrollHorizontally="true" android:focusable="true" android:focusableInTouchMode="true">
+    <requestFocus android:focusable="true" android:focusableInTouchMode="true" android:duplicateParentState="true" />
+  </TextView>
       </LinearLayout>
     </LinearLayout>
     <ImageView android:id="@+id/r3Spark" android:layout_width="0dp" android:layout_weight="1" android:layout_height="26dp" android:layout_marginStart="6dp" android:layout_marginEnd="8dp" android:scaleType="fitXY" />
@@ -73,10 +85,14 @@
   <LinearLayout android:id="@+id/row4" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:minHeight="42dp" android:layout_marginTop="6dp" android:background="@drawable/bg_tile" android:gravity="center_vertical" android:paddingStart="10dp" android:paddingEnd="10dp" android:visibility="gone">
     <ImageView android:id="@+id/r4Dot" android:layout_width="8dp" android:layout_height="8dp" android:src="@drawable/dot_offline" android:layout_marginEnd="8dp" />
     <LinearLayout android:layout_width="0dp" android:layout_weight="1.2" android:layout_height="wrap_content" android:orientation="vertical">
-      <TextView android:id="@+id/r4Name" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#FFFFFFFF" android:textSize="13sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" />
+      <TextView android:id="@+id/r4Name" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#FFFFFFFF" android:textSize="13sp" android:textStyle="bold" android:includeFontPadding="false" android:singleLine="true" android:ellipsize="marquee" android:marqueeRepeatLimit="marquee_forever" android:scrollHorizontally="true" android:focusable="true" android:focusableInTouchMode="true">
+    <requestFocus android:focusable="true" android:focusableInTouchMode="true" android:duplicateParentState="true" />
+  </TextView>
       <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:layout_marginTop="2dp">
         <ImageView android:layout_width="10dp" android:layout_height="10dp" android:src="@drawable/ic_place" android:tint="#FFA5B4FC" android:importantForAccessibility="no" android:layout_marginEnd="3dp" />
-        <TextView android:id="@+id/r4Place" android:layout_width="0dp" android:layout_height="wrap_content" android:textColor="#AAFFFFFF" android:textSize="10sp" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:layout_weight="1" />
+        <TextView android:id="@+id/r4Place" android:layout_width="0dp" android:layout_height="wrap_content" android:textColor="#AAFFFFFF" android:textSize="10sp" android:includeFontPadding="false" android:layout_weight="1" android:singleLine="true" android:ellipsize="marquee" android:marqueeRepeatLimit="marquee_forever" android:scrollHorizontally="true" android:focusable="true" android:focusableInTouchMode="true">
+    <requestFocus android:focusable="true" android:focusableInTouchMode="true" android:duplicateParentState="true" />
+  </TextView>
       </LinearLayout>
     </LinearLayout>
     <ImageView android:id="@+id/r4Spark" android:layout_width="0dp" android:layout_weight="1" android:layout_height="26dp" android:layout_marginStart="6dp" android:layout_marginEnd="8dp" android:scaleType="fitXY" />
@@ -90,6 +106,8 @@
   </LinearLayout>
   <LinearLayout android:id="@+id/rowUpdated" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:layout_marginTop="6dp">
     <ImageView android:layout_width="11dp" android:layout_height="11dp" android:src="@drawable/ic_sync" android:tint="#88FFFFFF" android:importantForAccessibility="no" android:layout_marginEnd="4dp" />
-    <TextView android:id="@+id/tUpdatedAt" android:layout_width="0dp" android:layout_height="wrap_content" android:textColor="#99FFFFFF" android:textSize="10sp" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:layout_weight="1" />
+    <TextView android:id="@+id/tUpdatedAt" android:layout_width="0dp" android:layout_height="wrap_content" android:textColor="#99FFFFFF" android:textSize="10sp" android:includeFontPadding="false" android:layout_weight="1" android:singleLine="true" android:ellipsize="marquee" android:marqueeRepeatLimit="marquee_forever" android:scrollHorizontally="true" android:focusable="true" android:focusableInTouchMode="true">
+    <requestFocus android:focusable="true" android:focusableInTouchMode="true" android:duplicateParentState="true" />
+  </TextView>
   </LinearLayout>
 </LinearLayout>

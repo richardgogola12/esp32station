@@ -18,7 +18,7 @@ object Bitmaps {
     const val TEMP_2 = 0xFFF472B6.toInt()
     const val HUM = 0xFF38BDF8.toInt()
 
-    private fun bmp(w: Int, h: Int) = Bitmap.createBitmap(w.coerceIn(40, 1100), h.coerceIn(24, 700), Bitmap.Config.ARGB_8888)
+    private fun bmp(w: Int, h: Int) = Bitmap.createBitmap(w.coerceIn(40, 1600), h.coerceIn(24, 1200), Bitmap.Config.ARGB_8888)
 
     private fun alpha(c: Int, a: Int) = (c and 0x00FFFFFF) or (a shl 24)
 

@@ -29,6 +29,29 @@ object WidgetRenderer {
     private val hhmm = SimpleDateFormat("HH:mm", sk)
     private val dayHhmm = SimpleDateFormat("d. M. HH:mm", sk)
 
+    /**
+     * Skutočná veľkosť widgetu v dp pre aktuálnu orientáciu.
+     * Android 12+: presné rozmery z OPTION_APPWIDGET_SIZES; staršie: na výšku MIN_WIDTH × MAX_HEIGHT, na šírku MAX_WIDTH × MIN_HEIGHT.
+     */
+    fun widgetSizeDp(ctx: Context, o: android.os.Bundle): Pair<Int, Int> {
+        val portrait = ctx.resources.configuration.orientation != android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        if (android.os.Build.VERSION.SDK_INT >= 31) {
+            @Suppress("DEPRECATION")
+            val sizes = o.getParcelableArrayList<android.util.SizeF>(AppWidgetManager.OPTION_APPWIDGET_SIZES)
+            if (!sizes.isNullOrEmpty()) {
+                val s = if (portrait) sizes.maxByOrNull { it.height }!! else sizes.maxByOrNull { it.width }!!
+                return s.width.toInt().coerceAtLeast(110) to s.height.toInt().coerceAtLeast(80)
+            }
+        }
+        val minW = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)
+        val maxW = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH)
+        val minH = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)
+        val maxH = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)
+        val w = (if (portrait) minW else maxW).takeIf { it > 0 } ?: maxOf(minW, maxW).takeIf { it > 0 } ?: 320
+        val h = (if (portrait) maxH else minH).takeIf { it > 0 } ?: maxOf(minH, maxH).takeIf { it > 0 } ?: 220
+        return w to h
+    }
+
     fun allWidgetIds(ctx: Context): List<Int> {
         val mgr = AppWidgetManager.getInstance(ctx)
         return PROVIDERS.flatMap { (cls, _) -> mgr.getAppWidgetIds(ComponentName(ctx, cls)).toList() }
@@ -76,10 +99,10 @@ object WidgetRenderer {
         val rv = RemoteViews(ctx.packageName, LAYOUTS.getValue(kind))
         val density = ctx.resources.displayMetrics.density
         val o = mgr.getAppWidgetOptions(id)
-        val wDp = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH).takeIf { it > 0 } ?: 320
-        val hDp = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT).takeIf { it > 0 } ?: 220
+        val (wDp, hDp) = widgetSizeDp(ctx, o)
         // menšie rozlíšenie bitmáp, aby sa zmestili do limitu pre widgety
-        val scale = density.coerceAtMost(2.25f)
+        // kreslíme v plnom rozlíšení displeja – graf sa pri roztiahnutí nerozmaže
+        val scale = density.coerceIn(1f, 4f)
         val flags = Prefs.widgetOptions(ctx, id, kind)
 
         bindClicks(ctx, rv, id, snap)
@@ -133,7 +156,7 @@ object WidgetRenderer {
                 }
                 val fixed = 150 + (if (ins) 28 else 0) + (if (flags and Opt.PLACE != 0) 18 else 0) + (if (flags and (Opt.TIME or Opt.DATE) != 0) 34 else 0) - 50
                 val bw = ((wDp - 28) * scale).toInt()
-                val bh = ((hDp - fixed).coerceAtLeast(44) * scale).toInt()
+                val bh = ((hDp - fixed * 0.9f).coerceAtLeast(44f) * scale).toInt()
                 rv.setImageViewBitmap(R.id.imgChart, Bitmaps.chart(d.sparkT, d.sparkH, bw, bh, scale))
             }
             2 -> {
@@ -162,7 +185,7 @@ object WidgetRenderer {
                 val fixed = 205 + (if (extra) 52 else 0) + (if (ins) 80 else 0) + (if (flags and Opt.PLACE != 0) 18 else 0) +
                     (if (flags and (Opt.TIME or Opt.DATE) != 0) 40 else 0) - 40
                 val bw = ((wDp - 28) * scale).toInt()
-                val bh = ((hDp - fixed).coerceAtLeast(56) * scale).toInt()
+                val bh = ((hDp - fixed * 0.9f).coerceAtLeast(56f) * scale).toInt()
                 rv.setImageViewBitmap(R.id.imgChart, Bitmaps.chart(d.sparkT, d.sparkH, bw, bh, scale))
             }
         }
@@ -206,7 +229,7 @@ object WidgetRenderer {
         rv.setInt(R.id.tCount, "setBackgroundResource", if (allOk) R.drawable.bg_pill_ok else R.drawable.bg_pill_off)
         rv.setViewVisibility(R.id.tEmpty, if (snap.devices.isEmpty()) View.VISIBLE else View.GONE)
         val sw = ((wDp * 0.26f) * scale).toInt()
-        val sh = (26 * scale).toInt()
+        val sh = (28 * scale).toInt()
         rows.forEachIndexed { i, ids ->
             val d = snap.devices.getOrNull(i)
             if (d == null) {
